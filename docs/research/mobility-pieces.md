@@ -130,6 +130,7 @@ Retrasos **del vehículo** ya salen del tablón vivo (C6 `delayMinutes`, Met Go 
 2. **Vivo ≠ programado**: GTFS/PDF nunca se presentan como tiempo real; si no hay vivo, se dice.
 3. **Documentación primero**: el conocimiento vive en el pack, no en el chat ni en MEMORY del agente.
 4. **Descubrir y devolver**: si el agente encuentra una fuente nueva, la propone al pack (`writeBack: propose-diff`).
+5. **Feed stale ≠ scrapear mapa**: anomalía (estimada superada) → cruzar board API de `stops[].downstream` (dato local). Browser solo en modo pro para descubrir endpoints, no en el tablón.
 
 ## Fases
 

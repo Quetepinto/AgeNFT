@@ -16,9 +16,10 @@ Capacidad **M3** del cuerpo ageNFT: moverse por una ciudad. El conocimiento loca
 
 ## When to use
 
-- El usuario pregunta por buses, trenes, metro, tranvía, «cuánto falta», «próximo», horarios.
+- El usuario pregunta por buses, trenes, metro, tranvía, bici, taxi, moto/coche compartido, «cuánto falta», «próximo», horarios.
 - **Cómo llegar** de A a B, «ruta más rápida», «menos transbordos» → plan (`trip.py`), no solo tablón.
 - Cualquier ciudad: si hay pack, úsalo; si no, modo descubrimiento (abajo).
+- Larga distancia / avión / ferry / BlaBlaCar: solo si el pack declara la red; roadmap [`docs/research/trnxp-modes-roadmap.md`](../../../docs/research/trnxp-modes-roadmap.md).
 
 ## Procedimiento — tablón (orden fijo)
 
@@ -28,10 +29,10 @@ Capacidad **M3** del cuerpo ageNFT: moverse por una ciudad. El conocimiento loca
    - `ambiguous: true` → preguntar red (bus urbano / interurbano / tren / metro). No adivinar.
 3. **Vivo o programado.**
    - `mode: live` y la red tiene `live.adapter` → `tools/mobility.py ask <pack> "<pregunta>"` y responder con minutos, hora local y ⚡ si es tiempo real.
-   - `mode: scheduled` o red sin `live` → usar `scheduled[]` del pack (PDF/GTFS/planner) y **decir** que es horario programado.
+   - `mode: scheduled` o red sin `live` → `scheduled[]` + `lines` / `apps` / `serviceNotes` / `pitfalls` del pack. **Decir** que no hay predicción en vivo. Listar líneas que sirven el corredor; no inventar minutos ni «coge esta».
    - Filas vacías con `hint` → repetir el hint tal cual (qué líneas sí hay, dónde está el programado).
-4. **Dirección.** Si la parada tiene `direction`, mencionarla. Paradas por sentido son paradas distintas.
-5. **Respuesta.** Solo resultado: línea → destino, minutos, hora, ⚡/programado, y una frase si hay pitfall relevante. Sin proceso.
+4. **Dirección.** Si la parada tiene `direction`, mencionarla. Paradas por sentido son paradas distintas. Cabeceras/terminales: leer `pitfalls` (llegada ≠ salida).
+5. **Respuesta.** Solo resultado: línea → destino, minutos, hora, ⚡/programado, o conocimiento del pack; pitfall relevante. Sin proceso.
 
 ## Procedimiento — plan A→B (spike TRNXP)
 
@@ -59,8 +60,10 @@ Si `discovery.allowed` es `true` en el pack (o no hay pack):
 - No mezclar redes que comparten calle o nombre de parada.
 - GTFS/PDF/tablón estático = **programado**, aunque sea de hoy.
 - `minutes: 0` = llegando/en parada; hora estimada superada pero listado = **aún sin pasar**.
+- **Feed stale:** si `ESTIMATED` + estimada superada + retraso, el harness puede cruzar el board de `stops[].downstream` (mismo adapter/API). Decir si confirmó paso o si queda incierto. **No scrapear HTML** del mapa; discovery de endpoints = modo pro → `writeBack` al pack.
 - Uso moderado de APIs (bajo demanda; sin polling agresivo). Sin credenciales en el pack.
 - Sin keys Google para plan. Walk = OSRM; PT MVP = deep-link oficial.
+- **Sistema vs localidad:** lógica en `mobility.py`; IDs/paradas/`downstream` solo en el City Pack.
 
 ## Comandos
 

@@ -5,14 +5,14 @@
   "country": "ES",
   "timezone": "Europe/Madrid",
   "language": "es",
-  "updatedAt": "2026-10-01",
+  "updatedAt": "2026-11-28",
   "maintainers": ["krallo"],
   "tripProviders": {
     "officialPlannerUrl": "https://gvenruta.gva.es",
     "officialPlannerName": "gvEnRuta",
     "osrmProfile": "foot",
     "otpUrl": null,
-    "otpNote": "Spike MVP: deep-link oficial. OTP+GTFS self-host = fase siguiente (AGENFT_OTP_URL).",
+    "otpNote": "Spike MVP: deep-link oficial. OTP+GTFS self-host = fase siguiente (AGENFT_OTP_URL). Perfil bici = osrm bicycle más adelante.",
     "tripPlanning": true
   },
   "places": {
@@ -33,6 +33,18 @@
       "aliases": ["colon", "colón", "metro colon"],
       "lat": 39.4701,
       "lon": -0.3689
+    },
+    "maritim-serreria": {
+      "name": "Marítim-Serrería",
+      "aliases": ["maritim", "marítim", "serreria", "serrería", "maritim serreria", "marítim serrería"],
+      "lat": 39.4635,
+      "lon": -0.3335
+    },
+    "arago": {
+      "name": "Aragó",
+      "aliases": ["arago", "aragó", "aragon", "aragón", "metro aragon"],
+      "lat": 39.4685,
+      "lon": -0.3645
     }
   },
   "discovery": {
@@ -105,18 +117,31 @@
         "adapter": "radardetrenes",
         "base": "https://radardetrenes.com/api/v1/stations/{station}/board-renfe",
         "lineFilter": "C6",
-        "note": "~30 s de retraso. Máx 20 salidas. renfe.com y WS ADIF bloqueados desde VPS."
+        "note": "~30 s de retraso. Máx 20 salidas. renfe.com y WS ADIF bloqueados desde VPS.",
+        "staleVerify": { "enabled": true, "minDelayMin": 5, "overdueSec": 60 }
       },
       "scheduled": [
         { "type": "web", "url": "https://www.renfe.com/es/es/cercanias/cercanias-valencia", "note": "403 desde VPS; patrón C6 :23 y :57 cada 30 min hacia València" }
       ],
       "stops": {
-        "65007": { "name": "El Puig", "direction": "→ València (trenes que paran en Cabanyal)" },
-        "65003": { "name": "València-Cabanyal", "direction": "→ El Puig" },
+        "65007": {
+          "name": "El Puig",
+          "direction": "→ València (trenes que paran en Cabanyal)",
+          "downstream": ["65003"],
+          "note": "Hacia València la siguiente útil para verificar paso es Cabanyal (65003)."
+        },
+        "65003": {
+          "name": "València-Cabanyal",
+          "direction": "→ El Puig / → Nord",
+          "downstream": ["65000"],
+          "note": "Sentido ciudad: siguiente Nord. Sentido El Puig no usa este downstream."
+        },
         "65000": { "name": "València-Estació del Nord", "lat": 39.4669, "lon": -0.3773 }
       },
       "pitfalls": [
-        "Tren con hora estimada superada que sigue en lista = retrasado en camino, no fantasma."
+        "Tren con hora estimada superada que sigue en lista = retrasado en camino, no fantasma.",
+        "Si el harness confirma el trainCode en Cabanyal, el tren probablemente ya pasó El Puig (feed stale).",
+        "No scrapear el mapa web de radardetrenes: cruzar boards API vía stops.downstream."
       ]
     },
     "metrovalencia": {
@@ -124,12 +149,161 @@
       "mode": "metro",
       "scope": "urban",
       "operator": "FGV",
-      "keywords": ["metro", "l3", "l4", "metrovalencia", "fgv", "tranvía", "tranvia"],
+      "keywords": [
+        "metro", "metrovalencia", "fgv", "tranvía", "tranvia",
+        "l3", "l4", "l5", "l6", "l7", "l8", "l9",
+        "maritim", "marítim", "serreria", "serrería", "aragó", "arago", "aragón", "aragon",
+        "ayora", "amistat", "xativa", "xàtiva", "colón", "colon"
+      ],
       "live": null,
       "scheduled": [
-        { "type": "web", "url": "https://www.metrovalencia.es", "note": "Publica incidencias en tiempo real; sin adapter aún." }
+        { "type": "web", "url": "https://www.metrovalencia.es", "note": "Horarios/planificador web. Sin adapter live aún (REST FGV no usable desde VPS; GTFS dadesobertes no cubre FGV metropolitana)." },
+        { "type": "planner", "url": "https://www.metrovalencia.es", "note": "App / web oficial para predicciones en estación." }
       ],
-      "pitfalls": ["No responder metro con datos de bus (GTFS ATMV no cubre FGV)."]
+      "apps": [
+        { "name": "Metrovalencia / FGV", "url": "https://www.metrovalencia.es", "note": "Fuente oficial para vivos; el pack no scrapea la web." }
+      ],
+      "stops": {
+        "maritim-serreria": {
+          "name": "Marítim-Serrería",
+          "lines": ["5", "6", "7", "8"],
+          "note": "Cabecera / terminal en varias líneas. «X min» en apps suele ser llegada al andén; el mismo tren puede salir hacia centro."
+        },
+        "arago": {
+          "name": "Aragó",
+          "lines": ["3", "5", "7", "9"],
+          "note": "Nodo centro. Desde Marítim hacia Aragó suelen servir L5 y L7 (ver lines[].serves)."
+        },
+        "colon": { "name": "Colón", "lines": ["3", "5", "7", "9"] },
+        "xativa": { "name": "Xàtiva", "lines": ["3", "5", "7", "9"] }
+      },
+      "lines": {
+        "5": {
+          "name": "L5",
+          "terminals": ["Marítim-Serrería", "Aeroport"],
+          "via": ["Marítim-Serrería", "Ayora", "Amistat", "Aragó", "Xàtiva", "Colón", "Aeroport"],
+          "serves": ["maritim-arago", "maritim-centro", "aeroport"],
+          "note": "SÍ pasa por Aragó. No afirmar lo contrario."
+        },
+        "7": {
+          "name": "L7",
+          "terminals": ["Marítim-Serrería", "Torrent Avinguda"],
+          "via": ["Marítim-Serrería", "Aragó", "Xàtiva", "Colón", "Torrent Avinguda"],
+          "serves": ["maritim-arago", "maritim-centro", "torrent"],
+          "note": "SÍ pasa por Aragó."
+        },
+        "6": {
+          "name": "L6",
+          "terminals": ["Marítim-Serrería", "Tossal del Rei"],
+          "via": ["Marítim-Serrería", "Tossal del Rei"],
+          "serves": ["maritim-tossal"],
+          "note": "No es la opción habitual Marítim→Aragó."
+        },
+        "8": {
+          "name": "L8",
+          "terminals": ["Marítim-Serrería", "Neptú"],
+          "via": ["Marítim-Serrería", "Neptú"],
+          "serves": ["maritim-neptu"],
+          "note": "Tramo corto; no sustituye L5/L7 hacia Aragó."
+        }
+      },
+      "serviceNotes": [
+        "Sin adapter live: no inventar minutos. Listar líneas del pack que sirven el corredor y remitir a app/web oficial.",
+        "Si preguntan Marítim→Aragó: L5 y L7 sirven; dar ambas. No recomendar una sola sin que pidan consejo.",
+        "En cabecera Marítim: minutos de llegada ≠ «ya puedes irte»; el tren que llega puede ser el que sale hacia Aragó."
+      ],
+      "pitfalls": [
+        "No responder metro con datos de bus (GTFS ATMV no cubre FGV).",
+        "Marítim-Serrería es cabecera: «0 min / llegando» puede ser tren que acaba de llegar y luego sale hacia centro/Aeroport/Torrent.",
+        "L5 SÍ pasa por Aragó (Marítim → Ayora → Amistat → Aragó …). Inventar «L5 no pasa» es error grave.",
+        "L7 también pasa por Aragó. Listar todas las líneas del pack que sirvan el corredor.",
+        "No scrapear metrovalencia.es en el bot básico; discovery → writeBack al pack si aparece API."
+      ]
+    },
+    "valenbisi": {
+      "name": "Valenbisi / bici urbana",
+      "mode": "bike-share",
+      "scope": "citywide",
+      "operator": "Valenbisi / JCDecaux (verificar contrato vigente)",
+      "keywords": ["bici", "bicicleta", "valenbisi", "bike", "carril bici", "ciclovia", "ciclovía"],
+      "live": null,
+      "scheduled": [
+        { "type": "web", "url": "https://www.valenbisi.es", "note": "Estaciones y disponibilidad en app/web. Adapter GBFS candidato (fase siguiente)." },
+        { "type": "web", "url": "https://www.valencia.es", "note": "Mapa municipal de carriles bici / pacificación (dato estático)." }
+      ],
+      "apps": [
+        { "name": "Valenbisi", "url": "https://www.valenbisi.es", "note": "Disponibilidad de anclajes; no hay adapter live en el harness aún." }
+      ],
+      "serviceNotes": [
+        "Carriles bici: infraestructura (OSM / ayuntamiento), no predicción de llegada.",
+        "Alquiler Valenbisi: consultar app para hubs cercanos y huecos libres.",
+        "Plan A→B a pie ya usa OSRM foot; perfil bicycle = pendiente en tripProviders."
+      ],
+      "pitfalls": [
+        "No inventar estaciones ni número de bicis libres sin feed GBFS cableado.",
+        "«Carril bici» ≠ Valenbisi; son capas distintas (infra vs alquiler)."
+      ]
+    },
+    "taxi-vlc": {
+      "name": "Taxi València",
+      "mode": "taxi",
+      "scope": "citywide",
+      "operator": "Radiotaxis / cooperativas locales",
+      "keywords": ["taxi", "taxi valencia", "radio taxi"],
+      "live": null,
+      "scheduled": [
+        { "type": "web", "url": "https://www.valencia.es", "note": "Información municipal / paradas de taxi; apps de radio-taxi locales." }
+      ],
+      "apps": [
+        { "name": "Radio-taxi local", "url": "", "note": "Preferir app/cooperativa vigente; no hardcodear teléfono en el pack público si cambia." }
+      ],
+      "serviceNotes": [
+        "Sin ETA live en el harness: indicar que hay que llamar app/parada; no inventar tiempo de llegada del taxi.",
+        "Paradas fijas en estaciones (Nord, aeroport) — confirmar en sitio."
+      ],
+      "pitfalls": [
+        "No confundir taxi con VTC/rideshare.",
+        "No inventar tarifas; remitir a taxímetro / app."
+      ]
+    },
+    "moped-share-vlc": {
+      "name": "Motos / e-scooters compartidos (València)",
+      "mode": "moped-share",
+      "scope": "citywide",
+      "operator": "Operadores free-floating (varían por temporada)",
+      "keywords": ["moto", "motosharing", "patinete", "scooter", "e-scooter", "acciona", "yego", "cooltra"],
+      "live": null,
+      "scheduled": [
+        { "type": "web", "url": "https://www.valencia.es", "note": "Regulación municipal de VMP/motosharing; operadores cambian — discovery + writeBack." }
+      ],
+      "serviceNotes": [
+        "Flotas free-floating: solo la app del operador tiene mapa de vehículos libres.",
+        "Zonas de aparcamiento / prohibiciones: dato municipal; no inventar."
+      ],
+      "pitfalls": [
+        "Operadores entran y salen; no afirmar marca concreta sin confirmar en app.",
+        "Patinete ≠ moto compartida; preguntar si ambiguous."
+      ]
+    },
+    "car-share-vlc": {
+      "name": "Coche compartido / alquiler (València)",
+      "mode": "car-share",
+      "scope": "citywide",
+      "operator": "Carsharing + rent-a-car",
+      "keywords": ["coche", "carsharing", "alquiler coche", "rent a car", "wible", "zity", "europcar", "avis"],
+      "live": null,
+      "scheduled": [
+        { "type": "web", "url": "https://www.valencia.es", "note": "Carsharing urbano vs rent-a-car aeropuerto/estación — canales distintos." }
+      ],
+      "serviceNotes": [
+        "Carsharing: app del operador (disponibilidad por zona).",
+        "Rent-a-car: mostradores Nord / aeropuerto; horarios en web del rentador.",
+        "Sin adapter live: no inventar coches libres ni precios."
+      ],
+      "pitfalls": [
+        "Car-share ≠ taxi ≠ BlaBlaCar (larga distancia / rideshare interurbano = fase futura).",
+        "Permiso de conducir / edad mínima: remitir al operador."
+      ]
     }
   },
   "routing": {
@@ -137,7 +311,11 @@
       { "match": ["suecia", "suècia", "112", "metrobus", "met go", "el puig bus", "port saplatja"], "network": "metrobus", "defaultStop": "168", "defaultLine": "112A", "note": "Krallo en Suècia coge MetroBus, no EMT" },
       { "match": ["c6", "cercanías", "cercanias", "tren", "renfe", "cabanyal"], "network": "renfe-c6", "defaultStop": "65003" },
       { "match": ["emt", "urbano", "l30", "l31", "l81", "l93", "169", "1085", "1211"], "network": "emt", "defaultStop": "169" },
-      { "match": ["metro", "l3", "l4", "metrovalencia", "tranvía", "tranvia"], "network": "metrovalencia" }
+      { "match": ["maritim", "marítim", "serreria", "serrería", "aragó", "arago", "aragón", "aragon", "l5", "l7", "metro", "metrovalencia", "fgv", "tranvía", "tranvia"], "network": "metrovalencia", "note": "Metro FGV: sin live; pack lista líneas/corredores (ej. Marítim↔Aragó = L5 y L7)." },
+      { "match": ["bici", "bicicleta", "valenbisi", "carril bici", "ciclovia", "ciclovía"], "network": "valenbisi" },
+      { "match": ["taxi"], "network": "taxi-vlc" },
+      { "match": ["moto", "motosharing", "patinete", "scooter", "e-scooter"], "network": "moped-share-vlc" },
+      { "match": ["carsharing", "alquiler coche", "rent a car", "wible", "zity"], "network": "car-share-vlc" }
     ],
     "liveTriggers": ["próximo", "proximo", "cuánto falta", "cuanto falta", "ahora", "en vivo", "cuándo pasa", "cuando pasa", "ya viene"],
     "scheduledTriggers": ["mañana", "a las", "horario", "primer", "último", "ultimo", "domingo", "sábado", "sabado"],

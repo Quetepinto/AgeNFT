@@ -179,11 +179,117 @@ def adapter_transitapp(net: dict, stop: str, line: str | None, tz: ZoneInfo, now
     return rows
 
 
+def _stale_verify_cfg(net: dict) -> dict:
+    """Umbrales de anomalía (sistema). El pack puede afinar en live.staleVerify."""
+    raw = (net.get("live") or {}).get("staleVerify") or {}
+    return {
+        "enabled": raw.get("enabled", True),
+        "minDelayMin": int(raw.get("minDelayMin", 5)),
+        "overdueSec": int(raw.get("overdueSec", 60)),
+    }
+
+
+def _is_stale_anomaly(
+    *,
+    time_type: str | None,
+    delay_min: int,
+    est_ms: float,
+    now_ms: float,
+    cfg: dict,
+) -> bool:
+    """Estimada superada + retraso: el feed puede estar estancado (genérico, no ciudad)."""
+    if not cfg.get("enabled", True):
+        return False
+    if str(time_type or "").upper() != "ESTIMATED":
+        return False
+    if delay_min < int(cfg.get("minDelayMin", 5)):
+        return False
+    return est_ms < now_ms - int(cfg.get("overdueSec", 60)) * 1000
+
+
+def _radardetrenes_vehicle_codes(net: dict, stop_code: str, line_filter: str) -> set[str]:
+    """Board crudo de una parada → set de trainCode (sin verificación recursiva)."""
+    url = net["live"]["base"].format(station=stop_code)
+    data = http_json(url)
+    lf = (line_filter or "").upper()
+    out: set[str] = set()
+    for d in data.get("departures", []):
+        ln = str(d.get("line") or "?")
+        if lf and ln.upper() != lf:
+            continue
+        code = d.get("trainCode")
+        if code:
+            out.add(str(code))
+    return out
+
+
+def _verify_stale_via_downstream(
+    net: dict,
+    stop: str,
+    rows: list[Row],
+    line_filter: str,
+) -> list[Row]:
+    """Si hay anomalía y el pack declara downstream[], cruza el board de la estación siguiente.
+
+    Sistema = cruce por vehicle id. Localidad = códigos en stops.*.downstream.
+    Sin scrapear HTML. Si no hay downstream o falla la API → uncertain.
+    """
+    stops = net.get("stops") or {}
+    stop_meta = stops.get(stop) or {}
+    downstream = stop_meta.get("downstream") or []
+    if not isinstance(downstream, list):
+        downstream = []
+
+    for row in rows:
+        if not row.note or "AÚN SIN PASAR" not in row.note:
+            continue
+        if not row.vehicle:
+            row.note = (
+                "⚠ AÚN SIN PASAR (estimada superada) · sin id de vehículo — no puedo cruzar estación siguiente"
+            )
+            continue
+        if not downstream:
+            row.note = (
+                "⚠ AÚN SIN PASAR (estimada superada) · feed puede estar estancado "
+                "(pack sin stops[].downstream para verificar)"
+            )
+            continue
+
+        seen_at: str | None = None
+        for nxt in downstream:
+            nxt = str(nxt)
+            try:
+                codes = _radardetrenes_vehicle_codes(net, nxt, line_filter)
+            except (HTTPError, URLError, RuntimeError, json.JSONDecodeError, TimeoutError, KeyError):
+                continue
+            if str(row.vehicle) in codes:
+                seen_at = nxt
+                break
+
+        if seen_at:
+            nxt_name = (stops.get(seen_at) or {}).get("name") or seen_at
+            row.note = (
+                f"⚠ estimada superada · confirmado en {nxt_name} ({seen_at}) "
+                f"con id {row.vehicle} → probablemente ya pasó esta parada"
+            )
+        else:
+            names = [
+                (stops.get(str(c)) or {}).get("name") or str(c) for c in downstream
+            ]
+            row.note = (
+                "⚠ AÚN SIN PASAR (estimada superada) · no aparece aún en "
+                + ", ".join(names)
+                + " — feed puede estar estancado; no confirmo paso"
+            )
+    return rows
+
+
 def adapter_radardetrenes(net: dict, stop: str, line: str | None, tz: ZoneInfo, now: datetime) -> list[Row]:
     url = net["live"]["base"].format(station=stop)
     data = http_json(url)
     lf = (net["live"].get("lineFilter") or "").upper()
     now_ms = now.timestamp() * 1000
+    cfg = _stale_verify_cfg(net)
     rows: list[Row] = []
     for d in data.get("departures", []):
         ln = str(d.get("line") or "?")
@@ -195,18 +301,30 @@ def adapter_radardetrenes(net: dict, stop: str, line: str | None, tz: ZoneInfo, 
         delay = int(d.get("delayMinutes") or 0)
         est = planned + delay * 60000
         mins = int((est - now_ms) // 60000)
+        time_type = d.get("timeType")
         note = None
-        if est < now_ms - 60000:
+        if _is_stale_anomaly(
+            time_type=time_type,
+            delay_min=delay,
+            est_ms=est,
+            now_ms=now_ms,
+            cfg=cfg,
+        ):
+            note = "⚠ AÚN SIN PASAR (estimada superada)"
+        elif est < now_ms - 60000:
+            # Superada pero sin umbral de retraso: sigue el aviso liviano
             note = "⚠ AÚN SIN PASAR (estimada superada)"
         elif delay:
             note = f"+{delay} min"
         rows.append(Row(
             line=ln, headsign=d.get("destinationName") or "", minutes=max(mins, 0),
             when=datetime.fromtimestamp(est / 1000, tz).strftime("%H:%M"),
-            realtime=(d.get("timeType") == "ESTIMATED") or bool(delay),
+            realtime=(time_type == "ESTIMATED") or bool(delay),
             vehicle=d.get("trainCode"), note=note,
         ))
     rows.sort(key=lambda r: r.minutes if r.minutes is not None else 9999)
+    if cfg.get("enabled", True):
+        rows = _verify_stale_via_downstream(net, stop, rows, lf)
     return rows
 
 
@@ -515,6 +633,77 @@ def fresh_incidents(pack: dict) -> list[dict]:
 
 # ───────────────────────── respuesta de chat (sin modelo) ─────────────────────────
 
+def _token_in_text(token: str, t: str) -> bool:
+    """Token significativo presente en el texto normalizado (palabra o subcadena ≥4)."""
+    tok = norm(token).replace("-", " ").strip()
+    if len(tok) < 3:
+        return False
+    if f" {tok} " in f" {t} ":
+        return True
+    # primer tramo de nombres compuestos (maritim-serreria → maritim)
+    head = tok.split()[0] if tok else ""
+    return len(head) >= 4 and head in t
+
+
+def _serves_hits(serves: list[str], t: str) -> bool:
+    """serves 'maritim-arago' encaja si ambos extremos aparecen en el texto."""
+    for s in serves:
+        raw = norm(s).replace("-", " ").strip()
+        if not raw:
+            continue
+        if raw in t:
+            return True
+        parts = [p for p in raw.split() if len(p) >= 3]
+        if len(parts) >= 2 and all(p in t for p in parts):
+            return True
+    return False
+
+
+def _pack_knowledge_block(net: dict, text: str) -> list[str]:
+    """Conocimiento estático del pack (líneas, apps, pitfalls). No inventa predicciones."""
+    parts: list[str] = []
+    t = norm(text)
+    line_map = net.get("lines") or {}
+    matched_lines: list[tuple[str, dict]] = []
+    for lid, meta in line_map.items():
+        if not isinstance(meta, dict):
+            continue
+        serves = [norm(s) for s in (meta.get("serves") or [])]
+        via = [norm(v) for v in (meta.get("via") or [])]
+        name = norm(meta.get("name") or lid)
+        hit = name in t or (len(str(lid)) >= 2 and norm(lid) in t) or _serves_hits(serves, t)
+        if not hit and via:
+            via_hits = sum(1 for v in via if _token_in_text(v, t))
+            hit = via_hits >= 2 or (via_hits >= 1 and _serves_hits(serves, t))
+        if hit:
+            matched_lines.append((str(lid), meta))
+    if matched_lines:
+        parts.append("Líneas del pack que encajan (trazado declarado, no predicción):")
+        for lid, meta in matched_lines[:8]:
+            via = meta.get("via") or []
+            via_s = " → ".join(via[:8]) + (" → …" if len(via) > 8 else "")
+            note = meta.get("note") or ""
+            parts.append(f"· {meta.get('name') or lid}: {via_s} {note}".rstrip())
+    elif line_map and any(
+        k in t for k in ("linea", "l5", "l7", "l3", "l9", "arago", "aragon", "maritim", "metro")
+    ):
+        parts.append("Líneas conocidas en el pack (revisa cuál te sirve; no adivino):")
+        for lid, meta in list(line_map.items())[:10]:
+            if not isinstance(meta, dict):
+                continue
+            serves = ", ".join(meta.get("serves") or []) or "—"
+            parts.append(f"· {meta.get('name') or lid} · sirve: {serves}")
+    for note in (net.get("serviceNotes") or [])[:6]:
+        parts.append(f"· {note}")
+    for app in (net.get("apps") or [])[:5]:
+        if not isinstance(app, dict):
+            continue
+        parts.append(f"· App/web: {app.get('name') or '?'} {app.get('url') or ''} — {app.get('note') or ''}".rstrip(" —"))
+    for pit in (net.get("pitfalls") or [])[:4]:
+        parts.append(f"⚠ {pit}")
+    return parts
+
+
 def format_reply(pack: dict, text: str) -> str:
     """Texto listo para Telegram/Matrix/REPL. Cero LLM."""
     d = route(pack, text)
@@ -533,20 +722,25 @@ def format_reply(pack: dict, text: str) -> str:
         if names:
             opts = " / ".join(names)
             return banner + f"¿De qué red hablamos? {opts}. En esta ciudad hay varias que se parecen; no adivino."
-        return banner + "No encuentro esa parada o red en el pack. Dime ciudad, red (bus urbano / interurbano / tren / metro) y parada."
+        return banner + "No encuentro esa parada o red en el pack. Dime ciudad, red (bus / metro / tren / bici / taxi…) y parada o zona."
 
     net = (pack.get("networks") or {}).get(d["network"]) or {}
     net_name = net.get("name") or d["network"]
+    mode = net.get("mode") or ""
 
-    if d["mode"] != "live" or not d.get("stop"):
-        parts = [f"{net_name} — horario programado (no es tiempo real)."]
+    # Sin vivo (metro FGV, bici, taxi, alquiler…): conocimiento del pack, no consejo inventado
+    if d["mode"] != "live" or not net.get("live") or not d.get("stop"):
+        parts = [f"{net_name} ({mode or 'red'}) — sin predicción en vivo en este pack." if not net.get("live")
+                 else f"{net_name} — horario programado (no es tiempo real)."]
         if d.get("reason"):
             parts.append(d["reason"])
-        for s in d.get("scheduled_sources") or []:
-            note = s.get("note") or ""
-            parts.append(f"· {s.get('type')}: {s.get('url')} {note}".rstrip())
         if d.get("note"):
             parts.append(d["note"])
+        parts.extend(_pack_knowledge_block(net, text))
+        for s in d.get("scheduled_sources") or net.get("scheduled") or []:
+            note = s.get("note") or ""
+            parts.append(f"· {s.get('type')}: {s.get('url')} {note}".rstrip())
+        parts.append("Te listo datos del pack; tú eliges. No te digo «coge este» sin que lo pidas.")
         return banner + "\n".join(parts)
 
     b = run_board(pack, d["network"], d["stop"], d.get("line"))
@@ -566,6 +760,10 @@ def format_reply(pack: dict, text: str) -> str:
     lines.append("⚡ = tiempo real del operador/agregador; sin ⚡ es estimación.")
     if d.get("note"):
         lines.append(d["note"])
+    # Pitfalls de terminal / red también en vivo (dato pack)
+    for pit in (net.get("pitfalls") or [])[:2]:
+        if any(k in pit.lower() for k in ("terminal", "cabecera", "andén", "anden", "llegada", "minuto")):
+            lines.append(f"⚠ {pit}")
     return banner + "\n".join(lines)
 
 

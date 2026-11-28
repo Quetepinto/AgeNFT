@@ -1,7 +1,7 @@
 # Pieza `mobility/v0` — TRNXP (City Packs + tablón + plan A→B)
 
-> **Estado:** tablón València/Madrid + **spike plan multimodal** · 2026-10-01  
-> Capa: **M3 Capability** + **B Biblioteca**. Doc: [`docs/research/mobility-pieces.md`](../../docs/research/mobility-pieces.md) · spike: [`docs/research/trnxp-trip-spike.md`](../../docs/research/trnxp-trip-spike.md).
+> **Estado:** tablón València/Madrid + micromovilidad en pack + **spike plan multimodal** · 2026-11-28  
+> Capa: **M3 Capability** + **B Biblioteca**. Doc: [`docs/research/mobility-pieces.md`](../../docs/research/mobility-pieces.md) · spike: [`docs/research/trnxp-trip-spike.md`](../../docs/research/trnxp-trip-spike.md) · modos: [`docs/research/trnxp-modes-roadmap.md`](../../docs/research/trnxp-modes-roadmap.md).
 
 Un harness genérico y un pack de datos por ciudad. La ciudad no tiene código propio: declara redes, fuentes, paradas y reglas; el harness enruta y consulta.
 
@@ -17,7 +17,7 @@ pieces/mobility/
 ├── providers/             # osrm · deeplink · otp_proxy (gancho)
 └── packs/
     ├── _template/city-pack.json
-    ├── valencia-es/          # MetroBus, EMT, C6, Metrovalencia + tripProviders
+    ├── valencia-es/          # MetroBus, EMT, C6, Metrovalencia, bici/taxi/moto/coche + tripProviders
     └── madrid-es/            # Cercanías (vivo) + Metro/EMT programado
 ```
 
@@ -29,6 +29,8 @@ pieces/mobility/
 cd pieces/mobility
 python3 tools/mobility.py validate valencia-es
 python3 tools/mobility.py reply valencia-es "próximo bus suecia"
+python3 tools/mobility.py reply valencia-es "metro marítim aragó"
+python3 tools/mobility.py reply valencia-es "valenbisi"
 ```
 
 ### Plan A→B (spike TRNXP)

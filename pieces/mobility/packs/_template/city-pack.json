@@ -24,6 +24,9 @@
       "scheduled": [
         { "type": "gtfs", "url": "https://…/gtfs.zip", "note": "programado, no vivo" }
       ],
+      "lines": {},
+      "apps": [],
+      "serviceNotes": ["Sin live: listar fuentes; no inventar minutos."],
       "stops": {
         "CODIGO": { "name": "Nombre parada", "lines": ["1"], "direction": "→ destino" }
       },
