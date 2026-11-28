@@ -136,10 +136,49 @@
       "additionalProperties": false,
       "properties": {
         "name": { "type": "string" },
-        "mode": { "type": "string", "enum": ["bus", "rail", "metro", "tram", "ferry", "multimodal"] },
-        "scope": { "type": "string", "enum": ["urban", "interurban", "regional", "long-distance"] },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "bus", "rail", "metro", "tram", "ferry", "multimodal",
+            "bike", "bike-share", "taxi", "moped-share", "car-share", "car-rental",
+            "coach", "air", "rideshare", "long-distance-rail"
+          ],
+          "description": "Modo de transporte. Micromovilidad y larga distancia: pack declara fuentes; live adapter puede ser null."
+        },
+        "scope": { "type": "string", "enum": ["urban", "interurban", "regional", "long-distance", "citywide"] },
         "operator": { "type": "string" },
         "keywords": { "type": "array", "items": { "type": "string" } },
+        "lines": {
+          "type": "object",
+          "description": "Conocimiento de líneas (dato local). El harness lista; no inventa trazados.",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "via": { "type": "array", "items": { "type": "string" }, "description": "Paradas/nodos relevantes en orden" },
+              "terminals": { "type": "array", "items": { "type": "string" } },
+              "serves": { "type": "array", "items": { "type": "string" }, "description": "Aliases de corredores que cubre (ej. maritim-arago)" },
+              "note": { "type": "string" }
+            }
+          }
+        },
+        "apps": {
+          "type": "array",
+          "description": "Apps oficiales o agregadores (dato local)",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "url": { "type": "string" },
+              "note": { "type": "string" }
+            }
+          }
+        },
+        "serviceNotes": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Frases fijas para reply sin vivo (no son predicciones)"
+        },
         "live": {
           "oneOf": [
             { "type": "null" },

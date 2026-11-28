@@ -633,6 +633,77 @@ def fresh_incidents(pack: dict) -> list[dict]:
 
 # ───────────────────────── respuesta de chat (sin modelo) ─────────────────────────
 
+def _token_in_text(token: str, t: str) -> bool:
+    """Token significativo presente en el texto normalizado (palabra o subcadena ≥4)."""
+    tok = norm(token).replace("-", " ").strip()
+    if len(tok) < 3:
+        return False
+    if f" {tok} " in f" {t} ":
+        return True
+    # primer tramo de nombres compuestos (maritim-serreria → maritim)
+    head = tok.split()[0] if tok else ""
+    return len(head) >= 4 and head in t
+
+
+def _serves_hits(serves: list[str], t: str) -> bool:
+    """serves 'maritim-arago' encaja si ambos extremos aparecen en el texto."""
+    for s in serves:
+        raw = norm(s).replace("-", " ").strip()
+        if not raw:
+            continue
+        if raw in t:
+            return True
+        parts = [p for p in raw.split() if len(p) >= 3]
+        if len(parts) >= 2 and all(p in t for p in parts):
+            return True
+    return False
+
+
+def _pack_knowledge_block(net: dict, text: str) -> list[str]:
+    """Conocimiento estático del pack (líneas, apps, pitfalls). No inventa predicciones."""
+    parts: list[str] = []
+    t = norm(text)
+    line_map = net.get("lines") or {}
+    matched_lines: list[tuple[str, dict]] = []
+    for lid, meta in line_map.items():
+        if not isinstance(meta, dict):
+            continue
+        serves = [norm(s) for s in (meta.get("serves") or [])]
+        via = [norm(v) for v in (meta.get("via") or [])]
+        name = norm(meta.get("name") or lid)
+        hit = name in t or (len(str(lid)) >= 2 and norm(lid) in t) or _serves_hits(serves, t)
+        if not hit and via:
+            via_hits = sum(1 for v in via if _token_in_text(v, t))
+            hit = via_hits >= 2 or (via_hits >= 1 and _serves_hits(serves, t))
+        if hit:
+            matched_lines.append((str(lid), meta))
+    if matched_lines:
+        parts.append("Líneas del pack que encajan (trazado declarado, no predicción):")
+        for lid, meta in matched_lines[:8]:
+            via = meta.get("via") or []
+            via_s = " → ".join(via[:8]) + (" → …" if len(via) > 8 else "")
+            note = meta.get("note") or ""
+            parts.append(f"· {meta.get('name') or lid}: {via_s} {note}".rstrip())
+    elif line_map and any(
+        k in t for k in ("linea", "l5", "l7", "l3", "l9", "arago", "aragon", "maritim", "metro")
+    ):
+        parts.append("Líneas conocidas en el pack (revisa cuál te sirve; no adivino):")
+        for lid, meta in list(line_map.items())[:10]:
+            if not isinstance(meta, dict):
+                continue
+            serves = ", ".join(meta.get("serves") or []) or "—"
+            parts.append(f"· {meta.get('name') or lid} · sirve: {serves}")
+    for note in (net.get("serviceNotes") or [])[:6]:
+        parts.append(f"· {note}")
+    for app in (net.get("apps") or [])[:5]:
+        if not isinstance(app, dict):
+            continue
+        parts.append(f"· App/web: {app.get('name') or '?'} {app.get('url') or ''} — {app.get('note') or ''}".rstrip(" —"))
+    for pit in (net.get("pitfalls") or [])[:4]:
+        parts.append(f"⚠ {pit}")
+    return parts
+
+
 def format_reply(pack: dict, text: str) -> str:
     """Texto listo para Telegram/Matrix/REPL. Cero LLM."""
     d = route(pack, text)
@@ -651,20 +722,25 @@ def format_reply(pack: dict, text: str) -> str:
         if names:
             opts = " / ".join(names)
             return banner + f"¿De qué red hablamos? {opts}. En esta ciudad hay varias que se parecen; no adivino."
-        return banner + "No encuentro esa parada o red en el pack. Dime ciudad, red (bus urbano / interurbano / tren / metro) y parada."
+        return banner + "No encuentro esa parada o red en el pack. Dime ciudad, red (bus / metro / tren / bici / taxi…) y parada o zona."
 
     net = (pack.get("networks") or {}).get(d["network"]) or {}
     net_name = net.get("name") or d["network"]
+    mode = net.get("mode") or ""
 
-    if d["mode"] != "live" or not d.get("stop"):
-        parts = [f"{net_name} — horario programado (no es tiempo real)."]
+    # Sin vivo (metro FGV, bici, taxi, alquiler…): conocimiento del pack, no consejo inventado
+    if d["mode"] != "live" or not net.get("live") or not d.get("stop"):
+        parts = [f"{net_name} ({mode or 'red'}) — sin predicción en vivo en este pack." if not net.get("live")
+                 else f"{net_name} — horario programado (no es tiempo real)."]
         if d.get("reason"):
             parts.append(d["reason"])
-        for s in d.get("scheduled_sources") or []:
-            note = s.get("note") or ""
-            parts.append(f"· {s.get('type')}: {s.get('url')} {note}".rstrip())
         if d.get("note"):
             parts.append(d["note"])
+        parts.extend(_pack_knowledge_block(net, text))
+        for s in d.get("scheduled_sources") or net.get("scheduled") or []:
+            note = s.get("note") or ""
+            parts.append(f"· {s.get('type')}: {s.get('url')} {note}".rstrip())
+        parts.append("Te listo datos del pack; tú eliges. No te digo «coge este» sin que lo pidas.")
         return banner + "\n".join(parts)
 
     b = run_board(pack, d["network"], d["stop"], d.get("line"))
@@ -684,6 +760,10 @@ def format_reply(pack: dict, text: str) -> str:
     lines.append("⚡ = tiempo real del operador/agregador; sin ⚡ es estimación.")
     if d.get("note"):
         lines.append(d["note"])
+    # Pitfalls de terminal / red también en vivo (dato pack)
+    for pit in (net.get("pitfalls") or [])[:2]:
+        if any(k in pit.lower() for k in ("terminal", "cabecera", "andén", "anden", "llegada", "minuto")):
+            lines.append(f"⚠ {pit}")
     return banner + "\n".join(lines)
 
 
