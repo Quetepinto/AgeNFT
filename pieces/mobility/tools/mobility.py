@@ -179,11 +179,117 @@ def adapter_transitapp(net: dict, stop: str, line: str | None, tz: ZoneInfo, now
     return rows
 
 
+def _stale_verify_cfg(net: dict) -> dict:
+    """Umbrales de anomalía (sistema). El pack puede afinar en live.staleVerify."""
+    raw = (net.get("live") or {}).get("staleVerify") or {}
+    return {
+        "enabled": raw.get("enabled", True),
+        "minDelayMin": int(raw.get("minDelayMin", 5)),
+        "overdueSec": int(raw.get("overdueSec", 60)),
+    }
+
+
+def _is_stale_anomaly(
+    *,
+    time_type: str | None,
+    delay_min: int,
+    est_ms: float,
+    now_ms: float,
+    cfg: dict,
+) -> bool:
+    """Estimada superada + retraso: el feed puede estar estancado (genérico, no ciudad)."""
+    if not cfg.get("enabled", True):
+        return False
+    if str(time_type or "").upper() != "ESTIMATED":
+        return False
+    if delay_min < int(cfg.get("minDelayMin", 5)):
+        return False
+    return est_ms < now_ms - int(cfg.get("overdueSec", 60)) * 1000
+
+
+def _radardetrenes_vehicle_codes(net: dict, stop_code: str, line_filter: str) -> set[str]:
+    """Board crudo de una parada → set de trainCode (sin verificación recursiva)."""
+    url = net["live"]["base"].format(station=stop_code)
+    data = http_json(url)
+    lf = (line_filter or "").upper()
+    out: set[str] = set()
+    for d in data.get("departures", []):
+        ln = str(d.get("line") or "?")
+        if lf and ln.upper() != lf:
+            continue
+        code = d.get("trainCode")
+        if code:
+            out.add(str(code))
+    return out
+
+
+def _verify_stale_via_downstream(
+    net: dict,
+    stop: str,
+    rows: list[Row],
+    line_filter: str,
+) -> list[Row]:
+    """Si hay anomalía y el pack declara downstream[], cruza el board de la estación siguiente.
+
+    Sistema = cruce por vehicle id. Localidad = códigos en stops.*.downstream.
+    Sin scrapear HTML. Si no hay downstream o falla la API → uncertain.
+    """
+    stops = net.get("stops") or {}
+    stop_meta = stops.get(stop) or {}
+    downstream = stop_meta.get("downstream") or []
+    if not isinstance(downstream, list):
+        downstream = []
+
+    for row in rows:
+        if not row.note or "AÚN SIN PASAR" not in row.note:
+            continue
+        if not row.vehicle:
+            row.note = (
+                "⚠ AÚN SIN PASAR (estimada superada) · sin id de vehículo — no puedo cruzar estación siguiente"
+            )
+            continue
+        if not downstream:
+            row.note = (
+                "⚠ AÚN SIN PASAR (estimada superada) · feed puede estar estancado "
+                "(pack sin stops[].downstream para verificar)"
+            )
+            continue
+
+        seen_at: str | None = None
+        for nxt in downstream:
+            nxt = str(nxt)
+            try:
+                codes = _radardetrenes_vehicle_codes(net, nxt, line_filter)
+            except (HTTPError, URLError, RuntimeError, json.JSONDecodeError, TimeoutError, KeyError):
+                continue
+            if str(row.vehicle) in codes:
+                seen_at = nxt
+                break
+
+        if seen_at:
+            nxt_name = (stops.get(seen_at) or {}).get("name") or seen_at
+            row.note = (
+                f"⚠ estimada superada · confirmado en {nxt_name} ({seen_at}) "
+                f"con id {row.vehicle} → probablemente ya pasó esta parada"
+            )
+        else:
+            names = [
+                (stops.get(str(c)) or {}).get("name") or str(c) for c in downstream
+            ]
+            row.note = (
+                "⚠ AÚN SIN PASAR (estimada superada) · no aparece aún en "
+                + ", ".join(names)
+                + " — feed puede estar estancado; no confirmo paso"
+            )
+    return rows
+
+
 def adapter_radardetrenes(net: dict, stop: str, line: str | None, tz: ZoneInfo, now: datetime) -> list[Row]:
     url = net["live"]["base"].format(station=stop)
     data = http_json(url)
     lf = (net["live"].get("lineFilter") or "").upper()
     now_ms = now.timestamp() * 1000
+    cfg = _stale_verify_cfg(net)
     rows: list[Row] = []
     for d in data.get("departures", []):
         ln = str(d.get("line") or "?")
@@ -195,18 +301,30 @@ def adapter_radardetrenes(net: dict, stop: str, line: str | None, tz: ZoneInfo, 
         delay = int(d.get("delayMinutes") or 0)
         est = planned + delay * 60000
         mins = int((est - now_ms) // 60000)
+        time_type = d.get("timeType")
         note = None
-        if est < now_ms - 60000:
+        if _is_stale_anomaly(
+            time_type=time_type,
+            delay_min=delay,
+            est_ms=est,
+            now_ms=now_ms,
+            cfg=cfg,
+        ):
+            note = "⚠ AÚN SIN PASAR (estimada superada)"
+        elif est < now_ms - 60000:
+            # Superada pero sin umbral de retraso: sigue el aviso liviano
             note = "⚠ AÚN SIN PASAR (estimada superada)"
         elif delay:
             note = f"+{delay} min"
         rows.append(Row(
             line=ln, headsign=d.get("destinationName") or "", minutes=max(mins, 0),
             when=datetime.fromtimestamp(est / 1000, tz).strftime("%H:%M"),
-            realtime=(d.get("timeType") == "ESTIMATED") or bool(delay),
+            realtime=(time_type == "ESTIMATED") or bool(delay),
             vehicle=d.get("trainCode"), note=note,
         ))
     rows.sort(key=lambda r: r.minutes if r.minutes is not None else 9999)
+    if cfg.get("enabled", True):
+        rows = _verify_stale_via_downstream(net, stop, rows, lf)
     return rows
 
 

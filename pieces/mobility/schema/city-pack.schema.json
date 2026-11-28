@@ -156,7 +156,16 @@
                 "lineFilter": { "type": "string" },
                 "linePage": { "type": "string" },
                 "script": { "type": "string", "description": "solo adapter=custom; ruta relativa al pack" },
-                "note": { "type": "string" }
+                "note": { "type": "string" },
+                "staleVerify": {
+                  "type": "object",
+                  "description": "Umbrales para anomalía estimada-superada (harness). Opcional.",
+                  "properties": {
+                    "enabled": { "type": "boolean", "default": true },
+                    "minDelayMin": { "type": "integer", "minimum": 0, "default": 5 },
+                    "overdueSec": { "type": "integer", "minimum": 0, "default": 60 }
+                  }
+                }
               }
             }
           ]
@@ -189,6 +198,11 @@
                 "type": "object",
                 "description": "adapter transitapp-bgtfs: línea → global_stop_id",
                 "additionalProperties": { "type": "string" }
+              },
+              "downstream": {
+                "type": "array",
+                "description": "Códigos de parada siguiente en el sentido habitual (dato local). El harness cruza el board de esas paradas si hay anomalía stale — sin scrapear HTML.",
+                "items": { "type": "string" }
               },
               "note": { "type": "string" }
             }

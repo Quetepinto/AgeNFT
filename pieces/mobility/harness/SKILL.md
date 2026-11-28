@@ -59,8 +59,10 @@ Si `discovery.allowed` es `true` en el pack (o no hay pack):
 - No mezclar redes que comparten calle o nombre de parada.
 - GTFS/PDF/tablón estático = **programado**, aunque sea de hoy.
 - `minutes: 0` = llegando/en parada; hora estimada superada pero listado = **aún sin pasar**.
+- **Feed stale:** si `ESTIMATED` + estimada superada + retraso, el harness puede cruzar el board de `stops[].downstream` (mismo adapter/API). Decir si confirmó paso o si queda incierto. **No scrapear HTML** del mapa; discovery de endpoints = modo pro → `writeBack` al pack.
 - Uso moderado de APIs (bajo demanda; sin polling agresivo). Sin credenciales en el pack.
 - Sin keys Google para plan. Walk = OSRM; PT MVP = deep-link oficial.
+- **Sistema vs localidad:** lógica en `mobility.py`; IDs/paradas/`downstream` solo en el City Pack.
 
 ## Comandos
 
