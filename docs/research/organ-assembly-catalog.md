@@ -348,6 +348,7 @@ node scripts/validation/organ-assembly-audit.mjs 115
 |----------|-------------|----------|--------|-----------|-----------|---------------|-----|
 | **MuseTalk / LivePortrait** | GPU ~$0.10/h | Ninguno | OSS | Self-host | ✅ | ✅ | ⏳ |
 | **Live2D / Rive** (idle) | Gratis assets | Ninguno | OSS | Cliente | ✅ | ✅ | ⏳ |
+| **Livepeer** (idle batch) | GPU / créditos owner | Key, OAuth o gateway | Red + SaaS | Mixto | ⚠️ owner | ⚠️ | 📐 pieza [`livepeer/v0`](../../pieces/livepeer/README.md) |
 | **fal.ai / D-ID / HeyGen** | $0.05–0.20/s | API key | Propietario | Centralizado | ❌ | ❌ | ❌ |
 
 **Degradación:** P4 emoción → P2 TTS → P1 idle → P0 foto estática.

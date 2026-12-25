@@ -110,6 +110,7 @@ ageNFT/
 ├── dapp/           # Web estática (GitHub Pages)
 ├── runtime/        # Cerebro, memoria, budget, bot Telegram
 ├── scripts/        # Onchain, validación, utilidades
+├── pieces/         # Subproyectos: mobility (TRNXP), livepeer (Presencia URUIRU)
 └── docs/           # Arquitectura, investigación, manifiesto v1
 ```
 
@@ -161,6 +162,8 @@ node transfer-checklist.mjs 115 --dry-run
 | Spec contratos | [`agenft-registry-spec.md`](docs/architecture/agenft-registry-spec.md) |
 | Catálogo órganos | [`organ-assembly-catalog.md`](docs/research/organ-assembly-catalog.md) |
 | Próximos pasos | [`next-steps.md`](docs/research/lab/next-steps.md) |
+| Presencia URUIRU | [`presence-optional.md`](docs/research/presence-optional.md) |
+| Livepeer (idle Presencia) | [`livepeer-presence.md`](docs/research/livepeer-presence.md) · [`pieces/livepeer/`](pieces/livepeer/README.md) |
 | Qué es x402 | [`x402.md`](docs/research/x402.md) *(backup)* |
 
 ---

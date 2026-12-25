@@ -60,7 +60,7 @@
 | **5** | 4.2 | **Boca / movimiento** | Frames Gespenster + sync audio |
 | **7** | 4.3 | **Lip-sync ML** | Solo opt-in si el arte lo pide |
 | — | 4.0 | Toggle + auto-OFF | Dashboard: owner ON/OFF; Reflejos apagan solos |
-| — | 4.4 | Idle animado | Refuerzo estética (puede solaparse con 3.4) |
+| — | 4.4 | Idle animado | Refuerzo estética (puede solaparse con 3.4). Media batch: [`pieces/livepeer/`](../../../pieces/livepeer/README.md) · [`livepeer-presence.md`](../livepeer-presence.md); sin servicio → PNG estático |
 | — | 4.5 | Preview IPFS | Marketplace P1 |
 
 **Regla producto:** un ageNFT **funciona sin Bloque 4**. Presencia es opt-in.
@@ -144,6 +144,7 @@ Dashboard ⚙️ — transversal, desde paso 1
 | [`dual-doctor.md`](../research/dual-doctor.md) | Vitality + Hygiene |
 | [`self-funding.md`](../self-funding.md) | Autofinanciación TBA |
 | [`presence-optional.md`](../presence-optional.md) | Avatar opcional (Bloque 4) |
+| [`livepeer-presence.md`](../livepeer-presence.md) | Livepeer como media de idle URUIRU |
 | [`senses-organ.md`](../senses-organ.md) | Escucha y visión (Bloque 5) |
 | [`organ-assembly-catalog.md`](../organ-assembly-catalog.md) | Órganos + sustitutos |
 | [`mvp-status.md`](mvp-status.md) | Estado actual |

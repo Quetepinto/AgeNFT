@@ -2,7 +2,8 @@
 
 > **Estado:** Decisión de diseño · **Jul-2026**  
 > **Bloque 4** del roadmap = **solo Presencia** (no Sentidos, no integración base).  
-> Complementa [`presence-voice-stack.md`](../backups/presence-voice-stack.md) y [`presence-context-layers.md`](../backups/presence-context-layers.md).
+> Complementa [`presence-voice-stack.md`](../backups/presence-voice-stack.md) y [`presence-context-layers.md`](../backups/presence-context-layers.md).  
+> Media idle (batch): pieza [`pieces/livepeer/`](../../pieces/livepeer/README.md) · [`livepeer-presence.md`](livepeer-presence.md).
 
 ---
 
@@ -61,11 +62,17 @@ Todo lo **visual y sonoro de salida** del avatar — separado del resto:
 
 | # | Pieza | Notas |
 |---|-------|-------|
-| P1 | Estética web Gespenster + idle URUIRU | CSS, textura, respiración |
+| P1 | Estética web Gespenster + idle URUIRU | CSS, textura, respiración; clip `loop-video` vía [`livepeer-presence.md`](livepeer-presence.md) si hay servicio |
 | P2 | TTS x402 (habla) | dTelecom, TBA paga |
 | P3 | Boca / movimiento artístico | Frames Gespenster, no ML obligatorio |
 | P4 | Lip-sync ML | Solo si el arte lo pide — **opcional dentro de opcional** |
 | P5 | Preview loop IPFS | OpenSea / marketplace P1 |
+
+### Livepeer (media de idle, no cerebro)
+
+La pieza [`pieces/livepeer/`](../../pieces/livepeer/README.md) prepara el **vídeo de la cara** URUIRU (`idleMode: loop-video`). Si no hay presupuesto de Presencia, clip o servicio Livepeer, se **degrada a PNG estático**.
+
+Livepeer es infra de media de este órgano. El cerebro Hermes y el pago TBA/x402 siguen igual. Las fees Livepeer son otra economía (créditos Agent u otra cuenta del owner).
 
 **No incluye:** STT, OCR, visión (→ Bloque 5 Sentidos) ni cableado base (→ Bloque 3).
 
@@ -118,3 +125,4 @@ El **contexto** (hábitat) puede limitar el tier aunque el owner pida más.
 | [`senses-organ.md`](senses-organ.md) | Entrada: escucha, visión (Bloque 5) |
 | [`owner-dashboard.md`](owner-dashboard.md) | Panel de configuración |
 | [`lab/next-steps.md`](lab/next-steps.md) | Orden global 1→7 |
+| [`livepeer-presence.md`](livepeer-presence.md) | Livepeer = media idle URUIRU |

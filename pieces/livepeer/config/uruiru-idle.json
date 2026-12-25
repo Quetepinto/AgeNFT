@@ -1,0 +1,23 @@
+{
+  "id": "uruiru-idle",
+  "organ": "presence",
+  "character": "URUIRU",
+  "unit": "Unit-Mainnet #1",
+  "portrait": "dapp/assets/unit-mainnet.png",
+  "idleModeTarget": "loop-video",
+  "fallback": "static",
+  "pipeline": "image-to-video",
+  "modelId": "stabilityai/stable-video-diffusion-img2vid-xt-1-1",
+  "width": 576,
+  "height": 576,
+  "fps": 6,
+  "promptHint": "Idle sutil de URUIRU Gespenster: respiración y parpadeo; no inventar otro personaje.",
+  "outputDir": "pieces/livepeer/out",
+  "note": "Job batch para idle P1. Si falta servicio, presupuesto o clip, Presencia muestra el PNG estático.",
+  "economy": {
+    "countsAgainstTba": false,
+    "notX402": true,
+    "notHermes": true,
+    "note": "Fees Livepeer (créditos Agent / ETH Arbitrum en red) son otra economía. No sale USDC de la TBA ni hay x402 en cada turno Hermes."
+  }
+}
