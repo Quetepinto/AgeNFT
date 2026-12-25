@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agenft.dev/schemas/livepeer-presence-idle-v0.json",
+  "title": "Livepeer presence idle job (v0)",
+  "description": "Config de un job image-to-video para el idle de Presencia. No es cerebro ni pago TBA.",
+  "type": "object",
+  "required": [
+    "id",
+    "organ",
+    "character",
+    "unit",
+    "portrait",
+    "idleModeTarget",
+    "fallback",
+    "pipeline",
+    "economy"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "organ": { "const": "presence" },
+    "character": { "type": "string", "minLength": 1 },
+    "unit": { "type": "string", "minLength": 1 },
+    "portrait": {
+      "type": "string",
+      "description": "Ruta relativa al repo de la imagen base (URUIRU)."
+    },
+    "idleModeTarget": { "const": "loop-video" },
+    "fallback": { "const": "static" },
+    "pipeline": { "const": "image-to-video" },
+    "modelId": { "type": "string" },
+    "width": { "type": "integer", "minimum": 64 },
+    "height": { "type": "integer", "minimum": 64 },
+    "fps": { "type": "integer", "minimum": 1 },
+    "promptHint": { "type": "string", "maxLength": 500 },
+    "outputDir": { "type": "string" },
+    "note": { "type": "string", "maxLength": 800 },
+    "economy": {
+      "type": "object",
+      "required": ["countsAgainstTba", "notX402", "notHermes"],
+      "additionalProperties": false,
+      "properties": {
+        "countsAgainstTba": { "const": false },
+        "notX402": { "const": true },
+        "notHermes": { "const": true },
+        "note": { "type": "string" }
+      }
+    }
+  }
+}

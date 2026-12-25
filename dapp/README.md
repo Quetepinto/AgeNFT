@@ -29,6 +29,8 @@ Genera `assets/agents/1.json`, `assets/budget-1.json`, `assets/index.json`.
 
 Visible en: **hero** (mini), sección **Presencia** (grande), **Ajustes**.
 
+Idle animado (`loop-video`) es opcional: pieza [`pieces/livepeer/`](../pieces/livepeer/README.md). Si no hay clip o servicio, se muestra este PNG estático. Livepeer no sustituye el cerebro ni la TBA.
+
 ## Muñeco — cuerpo digital
 
 Sección en `index.html` con órganos (`organs[]` en `agents/1.json`), exportados desde el manifiesto.

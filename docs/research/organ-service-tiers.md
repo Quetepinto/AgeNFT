@@ -65,7 +65,7 @@ No sustituye todo — complementa x402 cuando el owner prioriza **privacidad** s
 
 | G | D | E |
 |---|---|---|
-| PNG estático; idle CSS | dTelecom x402 TTS; Kokoro self-host Akash | ElevenLabs directo |
+| PNG estático; idle CSS | dTelecom x402 TTS; Kokoro self-host Akash; Livepeer red/gateway (idle batch, owner) | ElevenLabs directo; Livepeer Agent (cuenta humana) |
 
 ### Runtime / hosting
 

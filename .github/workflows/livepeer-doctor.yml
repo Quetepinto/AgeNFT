@@ -1,0 +1,24 @@
+name: Livepeer presence doctor
+
+on:
+  pull_request:
+    paths:
+      - 'pieces/livepeer/**'
+      - 'docs/research/livepeer-presence.md'
+      - '.github/workflows/livepeer-doctor.yml'
+  push:
+    branches: [main, master]
+    paths:
+      - 'pieces/livepeer/**'
+      - '.github/workflows/livepeer-doctor.yml'
+  workflow_dispatch:
+
+jobs:
+  doctor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: doctor offline (sin key, sin generar)
+        run: python3 pieces/livepeer/tools/livepeer.py doctor --offline
+      - name: dry-run (no gasta, no inventa clip)
+        run: python3 pieces/livepeer/tools/livepeer.py dry-run

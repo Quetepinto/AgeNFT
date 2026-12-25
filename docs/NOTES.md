@@ -6,6 +6,19 @@ Bitácora de decisiones. Docs temáticos en `docs/research/` y `docs/decisions/`
 
 ---
 
+## 2026-12-25
+
+### Livepeer — subproyecto de Presencia URUIRU
+
+- Nueva pieza `pieces/livepeer/`: harness + config idle URUIRU + `tools/livepeer.py` (doctor / dry-run, stdlib).
+- Ligada al órgano **Presencia** (Bloque 4): idle / vídeo de la cara; sin servicio o presupuesto → PNG estático.
+- Límite: Livepeer es infra de media. No sustituye Hermes. No paga TBA/x402. Fees Livepeer = otra economía.
+- Generate real bloqueado: Studio retirado (410); community gateway caído; Agent MCP pide OAuth. No se inventa clip.
+- Doc: [`research/livepeer-presence.md`](research/livepeer-presence.md) · Presencia: [`research/presence-optional.md`](research/presence-optional.md).
+- Backups pre-cambio: `docs/backups/*-20261225-pre-livepeer.md`.
+
+---
+
 ## 2026-09-19
 
 ### TranXp — dualidad pieza + Unit lite (implementado)

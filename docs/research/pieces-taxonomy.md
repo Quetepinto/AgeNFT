@@ -56,6 +56,7 @@
 | Órgano | Bloque | Estado | Doc |
 |--------|--------|--------|-----|
 | **Presencia** | 4 opcional | 📐 | [`presence-optional.md`](presence-optional.md) |
+| **Livepeer** (pieza media idle) | 4 opcional | 📐 `pieces/livepeer/` | [`livepeer-presence.md`](livepeer-presence.md) |
 | **Sentidos** | 5 | 📐 | [`senses-organ.md`](senses-organ.md) |
 | **Voz x402** | ingreso externo | 📐 | [`voice-external-income.md`](voice-external-income.md) |
 | **Scout** | ahorro / leads | 💡 | [`self-funding.md`](self-funding.md) |
@@ -237,6 +238,7 @@
 | [`trading-pieces.md`](trading-pieces.md) | Piezas Mint: estrategias + visor dragón → `hands`/`senses` |
 | [`senses-organ.md`](senses-organ.md) | STT, OCR, visión |
 | [`presence-optional.md`](presence-optional.md) | TTS, cara, Bloque 4 |
+| [`livepeer-presence.md`](livepeer-presence.md) | Livepeer = media idle URUIRU |
 | [`design-index-20260716.md`](design-index-20260716.md) | Índice narrativo §1–13 |
 | **Este doc** | Taxonomía completa + estado |
 

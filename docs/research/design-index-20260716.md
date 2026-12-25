@@ -16,6 +16,7 @@
 | 1.5 | Gastos acumulados visibles en Dashboard | [`owner-dashboard.md`](owner-dashboard.md) · [`organ-service-tiers.md`](organ-service-tiers.md) |
 | 1.6 | Piezas trading (estrategias + visor dragón), cable futuro a `hands` | [`trading-pieces.md`](trading-pieces.md) |
 | 1.7 | TranXp: pieza + Unit lite (dualidad); bot sin LLM; City Packs; scanner | [`mobility-pieces.md`](mobility-pieces.md) |
+| 1.8 | Livepeer: media de idle Presencia URUIRU (no cerebro, no TBA) | [`livepeer-presence.md`](livepeer-presence.md) |
 
 ---
 
@@ -75,6 +76,7 @@ Doc: [`owner-dashboard.md`](owner-dashboard.md)
 ## 6. Identidad y foso (contexto)
 
 - URUIRU / Gespenster — [`presence-optional.md`](presence-optional.md)
+- Idle / vídeo de cara (Livepeer, opcional) — [`livepeer-presence.md`](livepeer-presence.md)
 - Open source + servicio Doctor remoto **voluntario**
 - Scout / ConvoHunter — leads para tareas especializadas, no chat genérico
 
