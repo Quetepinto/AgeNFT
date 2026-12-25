@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 /**
- * Sondeo de saldo OpenRouter para el chat de Iggy.
+ * Sondeo de saldo OpenRouter para el chat Matrix de Iggy.
  *
  * Lee la clave de gestión desde ~/.credentials/openrouter-management.env
  * (o OPENROUTER_CREDENTIALS_FILE). Nunca imprime la clave.
  *
- * El canal de Iggy no está documentado en este repo. El aviso se entrega
- * solo si IGGY_NOTIFY_CMD está definido: el comando recibe el texto por stdin.
- * No usa los bots de URUIRU, TranXp ni Hermesclaw.
+ * El aviso se envía por Matrix (Client-Server API) al room de Iggy.
+ * Homeserver por defecto: https://bo5bvc.duckdns.org
+ * Room y token: IGGY_MATRIX_ROOM_ID e IGGY_MATRIX_ACCESS_TOKEN
+ * en ~/.credentials/iggy-matrix.env
  *
  * Consultar GET /api/v1/credits no llama a un modelo y no gasta saldo.
  */
-import { spawnSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -26,6 +26,10 @@ import {
   buildAlerts,
   emptyState,
 } from './openrouter-credits-logic.mjs';
+import {
+  loadMatrixConfig,
+  sendIggyMatrixMessage,
+} from './iggy-matrix-notify.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const RUNTIME = join(__dirname, '..');
@@ -121,27 +125,6 @@ async function fetchCredits(managementKey) {
   return { totalCredits, totalUsage };
 }
 
-function notify(message) {
-  const cmd = process.env.IGGY_NOTIFY_CMD;
-  if (!cmd) {
-    console.log(message);
-    return { delivered: false, reason: 'missing-channel' };
-  }
-  const result = spawnSync(cmd, {
-    shell: true,
-    input: `${message}\n`,
-    encoding: 'utf8',
-    stdio: ['pipe', 'pipe', 'pipe'],
-  });
-  if (result.status !== 0) {
-    const err = (result.stderr || result.stdout || '').trim();
-    throw new Error(
-      `IGGY_NOTIFY_CMD falló con código ${result.status}${err ? `: ${err}` : ''}`,
-    );
-  }
-  return { delivered: true };
-}
-
 async function main() {
   const dryRun = process.argv.includes('--dry-run');
   const key = loadManagementKey();
@@ -171,13 +154,23 @@ async function main() {
     return;
   }
 
+  const matrix = loadMatrixConfig();
   const undelivered = [];
-  let missingChannel = false;
+  let missingMatrix = matrix.missing;
+
   for (const message of state.pending_messages) {
-    const result = notify(message);
-    if (!result.delivered) {
-      missingChannel = true;
+    if (missingMatrix.length > 0) {
+      console.log(message);
       undelivered.push(message);
+      continue;
+    }
+    try {
+      await sendIggyMatrixMessage(message, matrix);
+    } catch (err) {
+      undelivered.push(message);
+      state.pending_messages = undelivered;
+      saveState(state);
+      throw err;
     }
   }
   state.pending_messages = undelivered;
@@ -189,9 +182,9 @@ async function main() {
     );
   }
 
-  if (missingChannel) {
+  if (missingMatrix.length > 0 && undelivered.length > 0) {
     console.error(
-      'Falta el canal de Iggy: define IGGY_NOTIFY_CMD. El repo no documenta Telegram, Matrix ni otro handle de Iggy. No se envió a URUIRU, TranXp ni Hermesclaw.',
+      `Faltan variables Matrix de Iggy: ${missingMatrix.join(', ')}. Ponlas en ${matrix.credentialsPath} (permisos 600). Homeserver por defecto: ${matrix.homeserver}. No pegues el token en el chat.`,
     );
     process.exit(3);
   }
@@ -199,5 +192,5 @@ async function main() {
 
 main().catch((err) => {
   console.error(err.message || String(err));
-  process.exit(1);
+  process.exit(err.code === 'MISSING_MATRIX_CONFIG' ? 3 : 1);
 });

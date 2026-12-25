@@ -1,22 +1,46 @@
-# Aviso de crédito OpenRouter al chat de Iggy
+# Aviso de crédito OpenRouter al chat Matrix de Iggy
 
 Sondeo de `GET https://openrouter.ai/api/v1/credits`. Consultar créditos no llama a un modelo y no gasta saldo.
 
-## Canal de Iggy
+El usuario habla con Iggy por **Matrix**. El aviso va a ese chat.
 
-En este repo Iggy aparece solo como **perfil Hermes** de modo pro (TRNXP/Camino). No hay bot, `@username` de Telegram, sala Matrix ni otro handle.
+## Qué hay documentado
 
-Por eso el script **no inventa un bot** y **no envía** a URUIRU (`@Unit1_agent_bot`), TranXp ni Hermesclaw.
+| Dato | Estado |
+| --- | --- |
+| Canal | Matrix (confirmado por el usuario) |
+| Perfil | Iggy = perfil Hermes de modo pro (TRNXP/Camino) |
+| Homeserver del VPS | `https://bo5bvc.duckdns.org` (`.well-known/matrix/client`) |
+| MXID documentado en Matrix | `@hermesclaw:bo5bvc.duckdns.org` es **Hermesclaw**, no Iggy |
+| Room de Iggy | **No está** en el repo, ramas ni PRs |
+| Token Matrix de Iggy | **No está** en el repo |
+| Envío Matrix en el repo | No había `matrix-bot.mjs` ni otro cliente. Este script usa la Client-Server API |
 
-El aviso sale cuando existe `IGGY_NOTIFY_CMD`: un comando que recibe el texto por stdin. Dato que falta: el canal real del chat de Iggy (token/chat de Telegram, sala Matrix, o el comando Hermes de ese perfil).
+No se usa Hermesclaw, URUIRU ni TranXp. No se inventa un room id.
 
-## Clave
+## Variables que faltan
 
-La clave de gestión vive en el VPS, usuario `openclaw`:
+En el VPS, usuario `openclaw`, archivo `~/.credentials/iggy-matrix.env` con permisos `600`:
+
+```bash
+IGGY_MATRIX_ROOM_ID=
+IGGY_MATRIX_ACCESS_TOKEN=
+# Opcional. Si falta, se usa https://bo5bvc.duckdns.org
+# IGGY_MATRIX_HOMESERVER=https://bo5bvc.duckdns.org
+```
+
+Faltan exactamente:
+
+- `IGGY_MATRIX_ROOM_ID` — room del chat de Iggy (`!…:bo5bvc.duckdns.org`)
+- `IGGY_MATRIX_ACCESS_TOKEN` — token del bot o usuario Matrix que puede escribir en ese room
+
+No pegues el token ni la clave de OpenRouter en el chat.
+
+## Clave OpenRouter
 
 `~/.credentials/openrouter-management.env`
 
-El script lee `OPENROUTER_MANAGEMENT_KEY` (o `OPENROUTER_MANAGEMENT_API_KEY`, o la única variable del archivo). No imprime el valor. El archivo debe tener permisos `600`.
+El script lee `OPENROUTER_MANAGEMENT_KEY` (o `OPENROUTER_MANAGEMENT_API_KEY`, o la única variable del archivo). No imprime el valor. Permisos `600`.
 
 ## Estado
 
@@ -24,13 +48,15 @@ El script lee `OPENROUTER_MANAGEMENT_KEY` (o `OPENROUTER_MANAGEMENT_API_KEY`, o 
 
 ## Instalar en el VPS (usuario `openclaw`)
 
-Sin pegar la clave. Tras fusionar el PR:
-
 ```bash
-# Comprobar archivo y permisos, sin mostrar el contenido
 test -f /home/openclaw/.credentials/openrouter-management.env && stat -c '%a %U %n' /home/openclaw/.credentials/openrouter-management.env
-# Debe salir: 600 openclaw /home/openclaw/.credentials/openrouter-management.env
 chmod 600 /home/openclaw/.credentials/openrouter-management.env
+
+# Crear el archivo Matrix sin mostrar secretos en el chat
+install -m 600 /dev/null /home/openclaw/.credentials/iggy-matrix.env
+# Edítalo en el VPS y rellena IGGY_MATRIX_ROOM_ID e IGGY_MATRIX_ACCESS_TOKEN
+chmod 600 /home/openclaw/.credentials/iggy-matrix.env
+stat -c '%a %U %n' /home/openclaw/.credentials/iggy-matrix.env
 
 cd /home/openclaw/projects/ageNFT
 git fetch origin
@@ -41,7 +67,7 @@ cd runtime
 npm run credits:watch:test
 ```
 
-Hasta tener el canal de Iggy, un sondeo termina con código 3 y deja el aviso en el log. No envía a otro bot.
+Si faltan room o token, un sondeo con avisos pendientes termina con código 3 e indica esas dos variables.
 
 ### systemd de usuario (recomendado)
 
@@ -49,8 +75,6 @@ Hasta tener el canal de Iggy, un sondeo termina con código 3 y deja el aviso en
 mkdir -p /home/openclaw/.config/systemd/user
 cp /home/openclaw/projects/ageNFT/runtime/systemd/openrouter-credits-watch.service /home/openclaw/.config/systemd/user/
 cp /home/openclaw/projects/ageNFT/runtime/systemd/openrouter-credits-watch.timer /home/openclaw/.config/systemd/user/
-# Cuando exista el canal real, añade en el service:
-# Environment=IGGY_NOTIFY_CMD=...
 systemctl --user daemon-reload
 systemctl --user enable --now openrouter-credits-watch.timer
 systemctl --user list-timers openrouter-credits-watch.timer
@@ -58,23 +82,9 @@ systemctl --user list-timers openrouter-credits-watch.timer
 
 ### cron (alternativa)
 
-```bash
-crontab -e
-```
-
-Añade:
-
 ```cron
 */5 * * * * cd /home/openclaw/projects/ageNFT/runtime && /usr/bin/node src/openrouter-credits-watch.mjs >> /home/openclaw/.local/state/openrouter-credits-watch.log 2>&1
 ```
-
-Cuando exista el canal:
-
-```cron
-*/5 * * * * IGGY_NOTIFY_CMD='COMANDO_REAL_DE_IGGY' cd /home/openclaw/projects/ageNFT/runtime && /usr/bin/node src/openrouter-credits-watch.mjs >> /home/openclaw/.local/state/openrouter-credits-watch.log 2>&1
-```
-
-Sustituye `COMANDO_REAL_DE_IGGY` por el envío real. No uses el token de URUIRU ni el de TranXp.
 
 ## Qué avisa
 

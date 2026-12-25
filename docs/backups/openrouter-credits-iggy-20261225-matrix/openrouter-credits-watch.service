@@ -1,0 +1,12 @@
+[Unit]
+Description=Aviso de crédito OpenRouter para el chat de Iggy
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/openclaw/projects/ageNFT/runtime
+Environment=OPENROUTER_CREDENTIALS_FILE=/home/openclaw/.credentials/openrouter-management.env
+# IGGY_NOTIFY_CMD se define cuando exista el canal real de Iggy.
+# El comando recibe el texto del aviso por stdin. No pongas la clave aquí.
+ExecStart=/usr/bin/node src/openrouter-credits-watch.mjs
