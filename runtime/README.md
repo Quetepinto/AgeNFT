@@ -100,3 +100,12 @@ npm run hermes:verify
 ```
 
 Detalle: [`hermes/README.md`](hermes/README.md)
+
+## Crédito OpenRouter → chat de Iggy
+
+Sondeo de `GET /api/v1/credits` (no gasta saldo). Instalación: [`docs/openrouter-credits-watch.md`](../docs/openrouter-credits-watch.md).
+
+```bash
+npm run credits:watch:test
+npm run credits:watch
+```
