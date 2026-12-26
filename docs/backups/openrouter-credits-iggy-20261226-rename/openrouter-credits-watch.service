@@ -1,0 +1,14 @@
+[Unit]
+Description=Aviso de crédito OpenRouter al chat Matrix de Iggy
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/openclaw/projects/ageNFT/runtime
+Environment=OPENROUTER_CREDENTIALS_FILE=/home/openclaw/.credentials/openrouter-management.env
+Environment=IGGY_MATRIX_CREDENTIALS_FILE=/home/openclaw/.credentials/iggy-matrix.env
+# Homeserver por defecto: https://bo5bvc.duckdns.org
+# El archivo Matrix debe definir IGGY_MATRIX_ROOM_ID e IGGY_MATRIX_ACCESS_TOKEN.
+# No pongas tokens ni la clave de OpenRouter en este unit.
+ExecStart=/usr/bin/node src/openrouter-credits-watch.mjs

@@ -100,3 +100,12 @@ npm run hermes:verify
 ```
 
 Detalle: [`hermes/README.md`](hermes/README.md)
+
+## Crédito OpenRouter → chat Matrix de Iggy
+
+Sondeo de `GET /api/v1/credits` (no gasta saldo). El aviso va por Matrix a la cuenta `@hermesclaw:bo5bvc.duckdns.org` (displayname Iggy). Lee `MATRIX_ACCESS_TOKEN` y `MATRIX_HOME_ROOM` de `~/.hermes/.env`. Instalación: [`docs/openrouter-credits-watch.md`](../docs/openrouter-credits-watch.md).
+
+```bash
+npm run credits:watch:test
+npm run credits:watch
+```
