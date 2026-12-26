@@ -5,6 +5,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  IGGY_MATRIX_USER_ID,
   loadMatrixConfig,
   sendIggyMatrixMessage,
 } from './iggy-matrix-notify.mjs';
@@ -38,6 +39,8 @@ describe('iggy matrix notify', () => {
     );
     const config = loadMatrixConfig();
     assert.equal(config.homeserver, 'https://bo5bvc.duckdns.org');
+    assert.equal(config.userId, IGGY_MATRIX_USER_ID);
+    assert.equal(IGGY_MATRIX_USER_ID, '@hermesclaw:bo5bvc.duckdns.org');
     assert.deepEqual(config.missing, [
       'IGGY_MATRIX_ROOM_ID',
       'IGGY_MATRIX_ACCESS_TOKEN',

@@ -3,7 +3,9 @@
  * No imprime tokens. No inventa room id.
  *
  * Homeserver documentado del VPS: https://bo5bvc.duckdns.org
- * El repo no publica el room ni el token de Iggy.
+ * Cuenta Matrix: @hermesclaw:bo5bvc.duckdns.org
+ * El 26/12/2026 el perfil público de esa cuenta muestra displayname "Iggy".
+ * El MXID no cambió. El repo no publica el room ni el token.
  */
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -11,6 +13,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 
 export const DEFAULT_HOMESERVER = 'https://bo5bvc.duckdns.org';
+export const IGGY_MATRIX_USER_ID = '@hermesclaw:bo5bvc.duckdns.org';
 export const DEFAULT_MATRIX_CREDENTIALS = join(
   homedir(),
   '.credentials/iggy-matrix.env',
@@ -70,7 +73,14 @@ export function loadMatrixConfig() {
   if (!roomId) missing.push('IGGY_MATRIX_ROOM_ID');
   if (!accessToken) missing.push('IGGY_MATRIX_ACCESS_TOKEN');
 
-  return { homeserver, roomId, accessToken, missing, credentialsPath: path };
+  return {
+    homeserver,
+    roomId,
+    accessToken,
+    missing,
+    credentialsPath: path,
+    userId: IGGY_MATRIX_USER_ID,
+  };
 }
 
 export async function sendIggyMatrixMessage(message, config = loadMatrixConfig()) {

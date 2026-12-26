@@ -4,19 +4,34 @@ Sondeo de `GET https://openrouter.ai/api/v1/credits`. Consultar créditos no lla
 
 El usuario habla con Iggy por **Matrix**. El aviso va a ese chat.
 
+## Cambio de nombre: Hermesclaw → Iggy
+
+El 26/12/2026 el usuario (qtp prt) dijo que Hermesclaw es el mismo Iggy al que le cambió el nombre.
+
+Evidencia:
+
+| Fuente | Qué muestra |
+| --- | --- |
+| Perfil público, sin token | `GET https://bo5bvc.duckdns.org/_matrix/client/v3/profile/@hermesclaw:bo5bvc.duckdns.org` → `{"displayname":"Iggy"}` (26/12/2026, 11:29 UTC) |
+| Cuenta `@iggy:bo5bvc.duckdns.org` | 404, no existe |
+| Otras cuentas del mismo homeserver | `@uruiru:…` displayname `URUIRU`; `@krallo:…` displayname `krallo` |
+| Repo, ramas y PRs | Siguen llamando Hermesclaw al asistente Matrix del VPS. No documentan el cambio de nombre ni una fecha |
+| MXID | Sigue siendo `@hermesclaw:bo5bvc.duckdns.org`. En Matrix el localpart no se renombra |
+
+Conclusión: la cuenta Matrix es la misma. Antes el repo y el MXID la llamaban Hermesclaw. Ahora el nombre visible es Iggy. El repo no guarda la fecha del cambio; la evidencia pública es del 26/12/2026.
+
 ## Qué hay documentado
 
 | Dato | Estado |
 | --- | --- |
 | Canal | Matrix (confirmado por el usuario) |
-| Perfil | Iggy = perfil Hermes de modo pro (TRNXP/Camino) |
+| Cuenta | `@hermesclaw:bo5bvc.duckdns.org`, displayname **Iggy** |
 | Homeserver del VPS | `https://bo5bvc.duckdns.org` (`.well-known/matrix/client`) |
-| MXID documentado en Matrix | `@hermesclaw:bo5bvc.duckdns.org` es **Hermesclaw**, no Iggy |
-| Room de Iggy | **No está** en el repo, ramas ni PRs |
-| Token Matrix de Iggy | **No está** en el repo |
-| Envío Matrix en el repo | No había `matrix-bot.mjs` ni otro cliente. Este script usa la Client-Server API |
+| Room del chat | **No está** en el repo, ramas ni PRs |
+| Token Matrix | **No está** en el repo ni en este entorno |
+| Envío | Client-Server API. Hace falta el token de esa cuenta (o de quien pueda escribir en el room) |
 
-No se usa Hermesclaw, URUIRU ni TranXp. No se inventa un room id.
+No se inventa un room id. No se envía un mensaje de prueba mientras falten room y token.
 
 ## Variables que faltan
 
@@ -31,8 +46,8 @@ IGGY_MATRIX_ACCESS_TOKEN=
 
 Faltan exactamente:
 
-- `IGGY_MATRIX_ROOM_ID` — room del chat de Iggy (`!…:bo5bvc.duckdns.org`)
-- `IGGY_MATRIX_ACCESS_TOKEN` — token del bot o usuario Matrix que puede escribir en ese room
+- `IGGY_MATRIX_ROOM_ID` — room del chat con Iggy (`!…:bo5bvc.duckdns.org`)
+- `IGGY_MATRIX_ACCESS_TOKEN` — token de `@hermesclaw:bo5bvc.duckdns.org` (displayname Iggy) o de quien pueda escribir en ese room
 
 No pegues el token ni la clave de OpenRouter en el chat.
 

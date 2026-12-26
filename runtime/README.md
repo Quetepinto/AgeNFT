@@ -103,7 +103,7 @@ Detalle: [`hermes/README.md`](hermes/README.md)
 
 ## Crédito OpenRouter → chat Matrix de Iggy
 
-Sondeo de `GET /api/v1/credits` (no gasta saldo). El aviso va por Matrix. Instalación: [`docs/openrouter-credits-watch.md`](../docs/openrouter-credits-watch.md).
+Sondeo de `GET /api/v1/credits` (no gasta saldo). El aviso va por Matrix a la cuenta `@hermesclaw:bo5bvc.duckdns.org` (displayname Iggy). Instalación: [`docs/openrouter-credits-watch.md`](../docs/openrouter-credits-watch.md).
 
 ```bash
 npm run credits:watch:test
