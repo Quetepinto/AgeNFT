@@ -7,8 +7,9 @@
  *
  * El aviso se envía por Matrix (Client-Server API) al room de Iggy.
  * Homeserver por defecto: https://bo5bvc.duckdns.org
- * Room y token: IGGY_MATRIX_ROOM_ID e IGGY_MATRIX_ACCESS_TOKEN
- * en ~/.credentials/iggy-matrix.env
+ * Room y token: MATRIX_HOME_ROOM y MATRIX_ACCESS_TOKEN
+ * en $HERMES_HOME/.env o ~/.hermes/.env
+ * IGGY_MATRIX_* solo anula; no es un requisito.
  *
  * Consultar GET /api/v1/credits no llama a un modelo y no gasta saldo.
  */
@@ -184,7 +185,7 @@ async function main() {
 
   if (missingMatrix.length > 0 && undelivered.length > 0) {
     console.error(
-      `Faltan variables Matrix de Iggy: ${missingMatrix.join(', ')}. Ponlas en ${matrix.credentialsPath} (permisos 600). Homeserver por defecto: ${matrix.homeserver}. No pegues el token en el chat.`,
+      `Faltan variables Matrix de Iggy: ${missingMatrix.join(', ')}. El aviso las lee de ${matrix.credentialsPath} (permisos 600). Homeserver por defecto: ${matrix.homeserver}. No pegues el token en el chat.`,
     );
     process.exit(3);
   }

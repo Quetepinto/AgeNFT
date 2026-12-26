@@ -1,25 +1,33 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   IGGY_MATRIX_USER_ID,
+  hermesEnvPath,
   loadMatrixConfig,
   sendIggyMatrixMessage,
 } from './iggy-matrix-notify.mjs';
+
+const ENV_KEYS = [
+  'HERMES_HOME',
+  'MATRIX_HOMESERVER',
+  'MATRIX_USER_ID',
+  'MATRIX_ACCESS_TOKEN',
+  'MATRIX_HOME_ROOM',
+  'IGGY_MATRIX_HOMESERVER',
+  'IGGY_MATRIX_ROOM_ID',
+  'IGGY_MATRIX_ACCESS_TOKEN',
+  'IGGY_MATRIX_CREDENTIALS_FILE',
+];
 
 describe('iggy matrix notify', () => {
   const saved = {};
 
   before(() => {
-    for (const key of [
-      'IGGY_MATRIX_HOMESERVER',
-      'IGGY_MATRIX_ROOM_ID',
-      'IGGY_MATRIX_ACCESS_TOKEN',
-      'IGGY_MATRIX_CREDENTIALS_FILE',
-    ]) {
+    for (const key of ENV_KEYS) {
       saved[key] = process.env[key];
       delete process.env[key];
     }
@@ -32,19 +40,94 @@ describe('iggy matrix notify', () => {
     }
   });
 
-  it('usa el homeserver documentado y exige room y token', () => {
-    process.env.IGGY_MATRIX_CREDENTIALS_FILE = join(
-      tmpdir(),
-      'iggy-matrix-missing.env',
+  function isolateHermesHome() {
+    const dir = mkdtempSync(join(tmpdir(), 'hermes-home-'));
+    process.env.HERMES_HOME = dir;
+    delete process.env.IGGY_MATRIX_CREDENTIALS_FILE;
+    delete process.env.IGGY_MATRIX_HOMESERVER;
+    delete process.env.IGGY_MATRIX_ROOM_ID;
+    delete process.env.IGGY_MATRIX_ACCESS_TOKEN;
+    delete process.env.MATRIX_HOMESERVER;
+    delete process.env.MATRIX_USER_ID;
+    delete process.env.MATRIX_ACCESS_TOKEN;
+    delete process.env.MATRIX_HOME_ROOM;
+    return dir;
+  }
+
+  it('lee MATRIX_* de HERMES_HOME/.env y no exige IGGY_MATRIX_*', () => {
+    const dir = isolateHermesHome();
+    writeFileSync(
+      join(dir, '.env'),
+      [
+        'MATRIX_HOMESERVER=https://bo5bvc.duckdns.org',
+        'MATRIX_USER_ID=@hermesclaw:bo5bvc.duckdns.org',
+        'MATRIX_HOME_ROOM=!iggyroom:example.test',
+        'MATRIX_ACCESS_TOKEN=matrix-test-token-not-real',
+        '',
+      ].join('\n'),
+      { mode: 0o600 },
     );
+
     const config = loadMatrixConfig();
+    assert.equal(hermesEnvPath(), join(dir, '.env'));
+    assert.equal(config.credentialsPath, join(dir, '.env'));
     assert.equal(config.homeserver, 'https://bo5bvc.duckdns.org');
     assert.equal(config.userId, IGGY_MATRIX_USER_ID);
-    assert.equal(IGGY_MATRIX_USER_ID, '@hermesclaw:bo5bvc.duckdns.org');
+    assert.equal(config.roomId, '!iggyroom:example.test');
+    assert.equal(config.accessToken, 'matrix-test-token-not-real');
+    assert.deepEqual(config.missing, []);
+  });
+
+  it('si falta el .env de Hermes, pide MATRIX_HOME_ROOM y MATRIX_ACCESS_TOKEN', () => {
+    isolateHermesHome();
+    const config = loadMatrixConfig();
+    assert.equal(config.homeserver, 'https://bo5bvc.duckdns.org');
     assert.deepEqual(config.missing, [
-      'IGGY_MATRIX_ROOM_ID',
-      'IGGY_MATRIX_ACCESS_TOKEN',
+      'MATRIX_HOME_ROOM',
+      'MATRIX_ACCESS_TOKEN',
     ]);
+  });
+
+  it('no usa la copia antigua de .secrets/matrix-hermes.env', () => {
+    const dir = isolateHermesHome();
+    mkdirSync(join(dir, '.secrets'), { recursive: true });
+    writeFileSync(
+      join(dir, '.secrets', 'matrix-hermes.env'),
+      [
+        'MATRIX_HOME_ROOM=!oldroom:example.test',
+        'MATRIX_ACCESS_TOKEN=old-matrix-token-not-real',
+        '',
+      ].join('\n'),
+      { mode: 0o600 },
+    );
+
+    const config = loadMatrixConfig();
+    assert.equal(config.roomId, '');
+    assert.equal(config.accessToken, '');
+    assert.deepEqual(config.missing, [
+      'MATRIX_HOME_ROOM',
+      'MATRIX_ACCESS_TOKEN',
+    ]);
+  });
+
+  it('IGGY_MATRIX_* anula el .env de Hermes', () => {
+    const dir = isolateHermesHome();
+    writeFileSync(
+      join(dir, '.env'),
+      [
+        'MATRIX_HOME_ROOM=!hermesroom:example.test',
+        'MATRIX_ACCESS_TOKEN=hermes-token-not-real',
+        '',
+      ].join('\n'),
+      { mode: 0o600 },
+    );
+    process.env.IGGY_MATRIX_ROOM_ID = '!override:example.test';
+    process.env.IGGY_MATRIX_ACCESS_TOKEN = 'override-token-not-real';
+
+    const config = loadMatrixConfig();
+    assert.equal(config.roomId, '!override:example.test');
+    assert.equal(config.accessToken, 'override-token-not-real');
+    assert.deepEqual(config.missing, []);
   });
 
   it('envía m.room.message sin filtrar el token en el error HTTP', async () => {
@@ -65,19 +148,17 @@ describe('iggy matrix notify', () => {
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     const { port } = server.address();
 
-    const dir = mkdtempSync(join(tmpdir(), 'iggy-matrix-'));
-    const creds = join(dir, 'iggy-matrix.env');
+    const dir = isolateHermesHome();
     writeFileSync(
-      creds,
+      join(dir, '.env'),
       [
-        `IGGY_MATRIX_HOMESERVER=http://127.0.0.1:${port}`,
-        'IGGY_MATRIX_ROOM_ID=!iggyroom:example.test',
-        'IGGY_MATRIX_ACCESS_TOKEN=matrix-test-token-not-real',
+        `MATRIX_HOMESERVER=http://127.0.0.1:${port}`,
+        'MATRIX_HOME_ROOM=!iggyroom:example.test',
+        'MATRIX_ACCESS_TOKEN=matrix-test-token-not-real',
         '',
       ].join('\n'),
       { mode: 0o600 },
     );
-    process.env.IGGY_MATRIX_CREDENTIALS_FILE = creds;
 
     try {
       await sendIggyMatrixMessage('hola Iggy');

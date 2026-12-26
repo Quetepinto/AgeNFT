@@ -7,9 +7,10 @@ Wants=network-online.target
 Type=oneshot
 WorkingDirectory=/home/openclaw/projects/ageNFT/runtime
 Environment=OPENROUTER_CREDENTIALS_FILE=/home/openclaw/.credentials/openrouter-management.env
-Environment=IGGY_MATRIX_CREDENTIALS_FILE=/home/openclaw/.credentials/iggy-matrix.env
+Environment=HERMES_HOME=/home/openclaw/.hermes
 # Homeserver por defecto: https://bo5bvc.duckdns.org
 # Cuenta Matrix: @hermesclaw:bo5bvc.duckdns.org (displayname Iggy).
-# El archivo Matrix debe definir IGGY_MATRIX_ROOM_ID e IGGY_MATRIX_ACCESS_TOKEN.
+# Lee MATRIX_ACCESS_TOKEN y MATRIX_HOME_ROOM de /home/openclaw/.hermes/.env
+# No uses /home/openclaw/.hermes/.secrets/matrix-hermes.env
 # No pongas tokens ni la clave de OpenRouter en este unit.
 ExecStart=/usr/bin/node src/openrouter-credits-watch.mjs

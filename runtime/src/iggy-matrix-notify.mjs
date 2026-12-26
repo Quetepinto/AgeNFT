@@ -1,11 +1,15 @@
 /**
  * Envío de un aviso al chat Matrix de Iggy.
- * No imprime tokens. No inventa room id.
+ * No imprime tokens. No inventa room id. No escribe archivos de credenciales.
  *
  * Homeserver documentado del VPS: https://bo5bvc.duckdns.org
  * Cuenta Matrix: @hermesclaw:bo5bvc.duckdns.org
  * El 26/12/2026 el perfil público de esa cuenta muestra displayname "Iggy".
- * El MXID no cambió. El repo no publica el room ni el token.
+ *
+ * Credenciales por defecto: $HERMES_HOME/.env o ~/.hermes/.env
+ * Variables: MATRIX_ACCESS_TOKEN, MATRIX_HOME_ROOM, MATRIX_HOMESERVER.
+ * IGGY_MATRIX_* solo anula; no es un requisito.
+ * No se lee ~/.hermes/.secrets/matrix-hermes.env (copia antigua).
  */
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -14,10 +18,6 @@ import { randomUUID } from 'node:crypto';
 
 export const DEFAULT_HOMESERVER = 'https://bo5bvc.duckdns.org';
 export const IGGY_MATRIX_USER_ID = '@hermesclaw:bo5bvc.duckdns.org';
-export const DEFAULT_MATRIX_CREDENTIALS = join(
-  homedir(),
-  '.credentials/iggy-matrix.env',
-);
 
 export function parseEnvFile(path) {
   const parsed = {};
@@ -40,53 +40,85 @@ export function parseEnvFile(path) {
   return parsed;
 }
 
-function matrixCredentialsPath() {
-  return process.env.IGGY_MATRIX_CREDENTIALS_FILE || DEFAULT_MATRIX_CREDENTIALS;
+export function hermesHomeDir() {
+  return process.env.HERMES_HOME || join(homedir(), '.hermes');
+}
+
+export function hermesEnvPath() {
+  return join(hermesHomeDir(), '.env');
+}
+
+function readEnvFile(path) {
+  if (!path || !existsSync(path)) return {};
+  const mode = statSync(path).mode & 0o777;
+  if (mode !== 0o600) {
+    console.error(
+      `Aviso: ${path} tiene permisos ${mode.toString(8)}; se esperaba 600.`,
+    );
+  }
+  return parseEnvFile(path);
+}
+
+function firstValue(...candidates) {
+  for (const value of candidates) {
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  return '';
 }
 
 export function loadMatrixConfig() {
-  const fromFile = {};
-  const path = matrixCredentialsPath();
-  if (existsSync(path)) {
-    const mode = statSync(path).mode & 0o777;
-    if (mode !== 0o600) {
-      console.error(
-        `Aviso: ${path} tiene permisos ${mode.toString(8)}; se esperaba 600.`,
-      );
-    }
-    Object.assign(fromFile, parseEnvFile(path));
-  }
+  const hermesPath = hermesEnvPath();
+  const fromHermes = readEnvFile(hermesPath);
 
-  const homeserver = (
-    process.env.IGGY_MATRIX_HOMESERVER ||
-    fromFile.IGGY_MATRIX_HOMESERVER ||
-    DEFAULT_HOMESERVER
+  const overridePath = process.env.IGGY_MATRIX_CREDENTIALS_FILE || '';
+  const fromOverrideFile = overridePath ? readEnvFile(overridePath) : {};
+
+  const homeserver = firstValue(
+    process.env.IGGY_MATRIX_HOMESERVER,
+    fromOverrideFile.IGGY_MATRIX_HOMESERVER,
+    process.env.MATRIX_HOMESERVER,
+    fromHermes.MATRIX_HOMESERVER,
+    DEFAULT_HOMESERVER,
   ).replace(/\/$/, '');
-  const roomId =
-    process.env.IGGY_MATRIX_ROOM_ID || fromFile.IGGY_MATRIX_ROOM_ID || '';
-  const accessToken =
-    process.env.IGGY_MATRIX_ACCESS_TOKEN ||
-    fromFile.IGGY_MATRIX_ACCESS_TOKEN ||
-    '';
+
+  const roomId = firstValue(
+    process.env.IGGY_MATRIX_ROOM_ID,
+    fromOverrideFile.IGGY_MATRIX_ROOM_ID,
+    process.env.MATRIX_HOME_ROOM,
+    fromHermes.MATRIX_HOME_ROOM,
+  );
+
+  const accessToken = firstValue(
+    process.env.IGGY_MATRIX_ACCESS_TOKEN,
+    fromOverrideFile.IGGY_MATRIX_ACCESS_TOKEN,
+    process.env.MATRIX_ACCESS_TOKEN,
+    fromHermes.MATRIX_ACCESS_TOKEN,
+  );
+
+  const userId = firstValue(
+    process.env.MATRIX_USER_ID,
+    fromHermes.MATRIX_USER_ID,
+    IGGY_MATRIX_USER_ID,
+  );
 
   const missing = [];
-  if (!roomId) missing.push('IGGY_MATRIX_ROOM_ID');
-  if (!accessToken) missing.push('IGGY_MATRIX_ACCESS_TOKEN');
+  if (!roomId) missing.push('MATRIX_HOME_ROOM');
+  if (!accessToken) missing.push('MATRIX_ACCESS_TOKEN');
 
   return {
     homeserver,
     roomId,
     accessToken,
     missing,
-    credentialsPath: path,
-    userId: IGGY_MATRIX_USER_ID,
+    credentialsPath: hermesPath,
+    userId,
   };
 }
 
 export async function sendIggyMatrixMessage(message, config = loadMatrixConfig()) {
   if (config.missing.length > 0) {
     const err = new Error(
-      `Faltan variables Matrix de Iggy: ${config.missing.join(', ')}. Ponlas en ${config.credentialsPath} (permisos 600). No pegues el token en el chat.`,
+      `Faltan variables Matrix de Iggy: ${config.missing.join(', ')}. El aviso las lee de ${config.credentialsPath} (permisos 600). No pegues el token en el chat.`,
     );
     err.code = 'MISSING_MATRIX_CONFIG';
     err.missing = config.missing;

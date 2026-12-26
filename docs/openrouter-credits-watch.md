@@ -6,7 +6,7 @@ El usuario habla con Iggy por **Matrix**. El aviso va a ese chat.
 
 ## Cambio de nombre: Hermesclaw → Iggy
 
-El 26/12/2026 el usuario (qtp prt) dijo que Hermesclaw es el mismo Iggy al que le cambió el nombre.
+El 26/12/2026 el usuario (qtp prt) dijo que Hermesclaw es el mismo Iggy al que le cambió el nombre. Después confirmó que en el VPS la cuenta es `openclaw` y es la misma Iggy.
 
 Evidencia:
 
@@ -17,39 +17,34 @@ Evidencia:
 | Otras cuentas del mismo homeserver | `@uruiru:…` displayname `URUIRU`; `@krallo:…` displayname `krallo` |
 | Repo, ramas y PRs | Siguen llamando Hermesclaw al asistente Matrix del VPS. No documentan el cambio de nombre ni una fecha |
 | MXID | Sigue siendo `@hermesclaw:bo5bvc.duckdns.org`. En Matrix el localpart no se renombra |
+| VPS, usuario `openclaw` | Gateway vivo: `/home/openclaw/.hermes/.env`. MXID `@hermesclaw:bo5bvc.duckdns.org` |
 
-Conclusión: la cuenta Matrix es la misma. Antes el repo y el MXID la llamaban Hermesclaw. Ahora el nombre visible es Iggy. El repo no guarda la fecha del cambio; la evidencia pública es del 26/12/2026.
+Conclusión: la cuenta Matrix es la misma. Antes el repo y el MXID la llamaban Hermesclaw. Ahora el nombre visible es Iggy.
 
-## Qué hay documentado
+## Credenciales Matrix ya existentes
 
-| Dato | Estado |
+No hace falta crear `~/.credentials/iggy-matrix.env`. En el VPS ese archivo no existe.
+
+El aviso lee por defecto:
+
+- `$HERMES_HOME/.env` si `HERMES_HOME` está definido
+- si no, `~/.hermes/.env`
+- en el VPS, usuario `openclaw`: `/home/openclaw/.hermes/.env` (modo 600)
+
+Variables que usa:
+
+| Variable | Uso |
 | --- | --- |
-| Canal | Matrix (confirmado por el usuario) |
-| Cuenta | `@hermesclaw:bo5bvc.duckdns.org`, displayname **Iggy** |
-| Homeserver del VPS | `https://bo5bvc.duckdns.org` (`.well-known/matrix/client`) |
-| Room del chat | **No está** en el repo, ramas ni PRs |
-| Token Matrix | **No está** en el repo ni en este entorno |
-| Envío | Client-Server API. Hace falta el token de esa cuenta (o de quien pueda escribir en el room) |
+| `MATRIX_ACCESS_TOKEN` | Token de la cuenta |
+| `MATRIX_HOME_ROOM` | Room del chat |
+| `MATRIX_HOMESERVER` | Si existe. Si falta, `https://bo5bvc.duckdns.org` |
+| `MATRIX_USER_ID` | Identidad; el envío usa room y token |
 
-No se inventa un room id. No se envía un mensaje de prueba mientras falten room y token.
+`IGGY_MATRIX_HOMESERVER`, `IGGY_MATRIX_ROOM_ID` e `IGGY_MATRIX_ACCESS_TOKEN` solo anulan esos valores. No son un requisito.
 
-## Variables que faltan
+No se lee `/home/openclaw/.hermes/.secrets/matrix-hermes.env`: es una copia antigua y su token no coincide con el vivo.
 
-En el VPS, usuario `openclaw`, archivo `~/.credentials/iggy-matrix.env` con permisos `600`:
-
-```bash
-IGGY_MATRIX_ROOM_ID=
-IGGY_MATRIX_ACCESS_TOKEN=
-# Opcional. Si falta, se usa https://bo5bvc.duckdns.org
-# IGGY_MATRIX_HOMESERVER=https://bo5bvc.duckdns.org
-```
-
-Faltan exactamente:
-
-- `IGGY_MATRIX_ROOM_ID` — room del chat con Iggy (`!…:bo5bvc.duckdns.org`)
-- `IGGY_MATRIX_ACCESS_TOKEN` — token de `@hermesclaw:bo5bvc.duckdns.org` (displayname Iggy) o de quien pueda escribir en ese room
-
-No pegues el token ni la clave de OpenRouter en el chat.
+El script no escribe ni modifica `.hermes/.env`. No imprime tokens ni room ids.
 
 ## Clave OpenRouter
 
@@ -63,15 +58,31 @@ El script lee `OPENROUTER_MANAGEMENT_KEY` (o `OPENROUTER_MANAGEMENT_API_KEY`, o 
 
 ## Instalar en el VPS (usuario `openclaw`)
 
+Este cambio tiene que estar fusionado en `main` antes de instalar. No pegues tokens ni la clave de OpenRouter en el chat.
+
 ```bash
 test -f /home/openclaw/.credentials/openrouter-management.env && stat -c '%a %U %n' /home/openclaw/.credentials/openrouter-management.env
 chmod 600 /home/openclaw/.credentials/openrouter-management.env
 
-# Crear el archivo Matrix sin mostrar secretos en el chat
-install -m 600 /dev/null /home/openclaw/.credentials/iggy-matrix.env
-# Edítalo en el VPS y rellena IGGY_MATRIX_ROOM_ID e IGGY_MATRIX_ACCESS_TOKEN
-chmod 600 /home/openclaw/.credentials/iggy-matrix.env
-stat -c '%a %U %n' /home/openclaw/.credentials/iggy-matrix.env
+# Comprobar el .env vivo de Hermes sin mostrar valores
+test -f /home/openclaw/.hermes/.env && stat -c '%a %U %n' /home/openclaw/.hermes/.env
+python3 - << 'PY'
+from pathlib import Path
+needed = ("MATRIX_HOMESERVER", "MATRIX_USER_ID", "MATRIX_ACCESS_TOKEN", "MATRIX_HOME_ROOM")
+found = {name: False for name in needed}
+for line in Path("/home/openclaw/.hermes/.env").read_text().splitlines():
+    raw = line.strip()
+    if not raw or raw.startswith("#") or "=" not in raw:
+        continue
+    key, value = raw.split("=", 1)
+    key = key.strip()
+    if key.startswith("export "):
+        key = key[7:].strip()
+    if key in found and value.strip().strip('"').strip("'"):
+        found[key] = True
+for name in needed:
+    print(f"{name}: {'presente' if found[name] else 'ausente'}")
+PY
 
 cd /home/openclaw/projects/ageNFT
 git fetch origin
@@ -82,7 +93,7 @@ cd runtime
 npm run credits:watch:test
 ```
 
-Si faltan room o token, un sondeo con avisos pendientes termina con código 3 e indica esas dos variables.
+Si faltan `MATRIX_HOME_ROOM` o `MATRIX_ACCESS_TOKEN` en el `.env` vivo, un sondeo con avisos pendientes termina con código 3 e indica esas dos variables.
 
 ### systemd de usuario (recomendado)
 
